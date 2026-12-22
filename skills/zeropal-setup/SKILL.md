@@ -16,15 +16,15 @@ description: 帮玩家在 Windows 上安装、配置、排错《影之刃零》A
 
 ## 0. 先诊断
 
-**玩家自己能双击的**：根目录的 `check_pc.bat`（只体检，结果存 `install-report.txt`）和 `install.bat`（体检完一步一步装，每步都问）。玩家已经跑过的话，先读 `install-report.txt`，里面有显卡、内存、硬盘、网络、游戏和 UE4SS 的情况，还有推荐的大模型。
+安装和启动的步骤在仓库根目录的 [AGENTS.md](../../AGENTS.md)，先照那里做。这里是补充：挑模型、改设置、手动装某一步。
 
-你要更细的信息（已下载的模型、最近的报错日志），在项目根目录（有 `install_mod.bat` 的那个文件夹）运行：
+在仓库根目录（有 `install_mod.bat` 的文件夹）运行，只读：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts\diagnose.ps1
 ```
 
-它会打印：显卡型号和显存、内存、Python 版本、Ollama 和已下载的模型、游戏目录、UE4SS 和 mod 是否装好、陪伴程序是否装好、最近的错误日志。根据结果决定从下面哪一步开始。
+它打印显卡和显存、内存、游戏目录、UE4SS、mod、模型包、Python、Ollama、语音模型、有没有在运行、最近的报错，最后是“下一步”命令和一行 JSON。游戏没自动找到就加 `-GameDir "游戏目录"`。
 
 ## 1. 按显卡挑模型（最重要）
 
@@ -40,38 +40,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 
 语音识别（SenseVoice）和语音合成（Kokoro）默认都在 CPU 上跑，不占显卡，一般不用动。
 
-## 2. 安装流程
+想用表里别的模型：安装时加 `-Model qwen3.5:2b`；完全不用大模型写 `-Model none`（省显卡模式）。
 
-### 2.1 UE4SS（游戏 mod 加载器）
-- 诊断显示已装好就跳过。
-- 下载：<https://github.com/KintaroModding/ue4ss/releases> 里的 `phantombladezero_ue4ss_*.zip`（选最新版）。
-- 解压后把 `dwmapi.dll` 和 `ue4ss` 文件夹复制到 `<游戏>\platform\steam\`（和 `PBZ.exe` 同一层）。
-- 国内连不上 GitHub 时：请玩家用浏览器手动下载 zip，告诉你放在哪，你再解压复制。
+## 2. 手动装某一步
 
-### 2.2 游戏内 mod
+`tools\install\install.ps1 -Yes -Step …` 装不上某一步时才用。
+
+- **UE4SS**：让玩家用浏览器下载 <https://github.com/KintaroModding/ue4ss/releases> 里 `phantombladezero_ue4ss_*.zip`（选最新版），再运行 `… -Step mod -UE4SSZip zip的路径`。
+- **Python 3.12**：`winget install -e --id Python.Python.3.12`（不要 3.13 以上，部分语音库不支持）。
+- **依赖装得慢**：先 `$env:PIP_INDEX_URL="https://mirrors.cloud.tencent.com/pypi/simple/"`，在同一条命令里再运行 `-Step companion`。
+- **语音模型下得慢**：先 `$env:HF_ENDPOINT="https://hf-mirror.com"`，在同一条命令里再运行 `-Step voice`。SenseVoice 走 ModelScope，国内能直接下。
+- **Ollama**：`winget install -e --id Ollama.Ollama`，再 `ollama pull qwen3.5:4b`。不要用管道接 `ollama list`，服务没开时会卡住。
+
+### GPT-SoVITS 声音（可选，声音最像真人）
+
+下载约 8GB，要留 25GB 空间，先问玩家要不要。声音包 `ZeroPal-voices.zip` 在 [Releases](https://github.com/ifai-rd/ZeroPal/releases)。
+
 ```powershell
-.\install_mod.bat
+cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\ --install-voices D:\Downloads\ZeroPal-voices.zip
 ```
-它会自动找游戏、复制 `SpiritPal` 到 `ue4ss\Mods\`、在 `mods.txt` 启用，再把 `model-packs\` 里的精细模型包复制到 `<游戏>\ProjectPBZ\Content\Paks\~mods\`（游戏开着会被占用，先退出）。验证：`<游戏>\platform\steam\ue4ss\Mods\SpiritPal\Scripts\main.lua` 存在，`mods.txt` 里有 `SpiritPal : 1`。
 
-### 2.3 Python 3.12 和陪伴程序
-- 没有 Python 3.12：`winget install -e --id Python.Python.3.12`（不要装 3.13 及以上，部分语音库不支持）。
-- 国内网络装依赖慢：先 `setx PIP_INDEX_URL https://mirrors.cloud.tencent.com/pypi/simple`（实测比阿里云镜像快很多），新开一个终端再继续。
-- 下载语音模型慢或失败：`setx HF_ENDPOINT https://hf-mirror.com`；SenseVoice 走 ModelScope，国内一般能直接下。
-- Kokoro 只在第一次需要联网下载；下载完以后程序直接读本机缓存（`%USERPROFILE%\.cache\huggingface\hub\models--hexgrad--Kokoro-82M-v1.1-zh`），不再联网。
-- 运行 `companion\setup.bat`，最后的环境检查每项都是 ✓ 就行。
-
-### 2.4 Ollama 和大模型
-- `winget install -e --id Ollama.Ollama`，装完它会在后台运行。
-- 按第 1 节的表下载模型，例如 `ollama pull qwen3.5:4b`（约 3.3GB）。
-- 默认模型不是表里推荐的那个时，写进 `companion\config.local.toml`（见第 3 节）。
-
-### 2.5 验证
-```powershell
-cd companion
-.venv\Scripts\python -m spiritpal --check
-```
-全部通过后，让玩家：启动游戏读档 → 双击 `companion\start.bat` → 按住 Esc 下面的 `` ` `` 键说话。游戏要用「无边框窗口」模式，桌面立绘才能盖在游戏上面。
+`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。两样都好了会自动把声音引擎换成 GPT-SoVITS。也可以分两次运行。下载久，放后台。
 
 ## 3. 配置文件地图
 
@@ -115,30 +104,11 @@ engine = "sapi"
 
 ## 4. 排错
 
-先看日志，别猜：
+按现象查 [docs/排错.md](../../docs/排错.md)，日志位置也在那里。
 
-| 日志 | 位置 |
-|---|---|
-| UE4SS 总日志 | `<游戏>\platform\steam\ue4ss\UE4SS.log` |
-| 游戏内精灵 | `<游戏>\platform\steam\ue4ss\Mods\SpiritPal\runtime\spiritpal.log` |
-| 陪伴程序 | `companion\spiritpal.log` |
-
-| 现象 | 查什么 | 怎么修 |
-|---|---|---|
-| 游戏里没有精灵 | UE4SS.log 有没有 `[SpiritPal] v… 已加载` | 没有：UE4SS 没装好或 mods.txt 没启用，重做 2.1/2.2。有但没“精灵已生成”：看 spiritpal.log；让玩家在游戏里按 `Ctrl+Shift+F10` 写诊断再看 |
-| 精灵一卡一卡 | spiritpal.log 的“诊断 刷新方式”是不是 `every-frame` | 不是：UE4SS 版本太老，换最新版 |
-| 战斗时挡视线 | settings.txt | `CombatMode` 设 `hide`，或调小 `BuddyScale`（精细模型）/ `Scale`（简单模型） |
-| 换了形象但游戏里没变（还是带翅膀的小人） | spiritpal.log 里“换形象：…” | 写的是 `换形象：ayin` + “读取失败”：`Skin` 名字和 `runtime\skins\` 里的文件名对不上 |
-| 导入的模型侧着/背对玩家 | — | 设置页导入时选“转 90°/180°/270°”重新导入 |
-| 说“你看”她却说看不见 | `ollama show <模型>` 的 Capabilities 有没有 vision | 没有：换 qwen3.5 系列；有但说一片黑：游戏改无边框窗口 |
-| 她不说话 | `python -m spiritpal --check` | “连不上本地大模型”：开 Ollama / `ollama pull` 模型；模型名和 `[llm] model` 不一致：改成一样 |
-| 按 `` ` `` 没反应 | 输入法 | 切英文输入，或把 `push_to_talk` 改成 `"f9"`、`"caps_lock"`、`"mouse_x1"` |
-| 游戏变卡 | 任务管理器 → 性能 → GPU 专用显存 | 显存快满：换小一号模型；游戏开 DLSS「质量/平衡」；帧率上限设 60 |
-| 她回话很慢 | 同上 | 模型被挤到内存了，换小模型 |
-| 她开口前、或设置页试听时干等十来秒 | `companion\spiritpal.log` 里“加载 Kokoro 语音模型”那行有没有“本地” | 没有“本地”：Kokoro 还没下载完整，设好 `HF_ENDPOINT` 后重启陪伴程序让它下完。音色填了列表里没有的（比如 `zf_020`）也会这样，改回列表里的 |
-| 说她编攻略 | `companion\guides\` | 本地攻略包没有这段内容就会说不知道；可以把攻略写成 `.md` 放进去，用 `#` 标题分段 |
-| 游戏更新后失效 | UE4SS.log | 等 UE4SS 更新；精灵最多不出现，不会影响存档 |
+- 先看日志再动手，别猜。`companion\spiritpal.log` 每次启动都会重写，重启前先把旧的看完。
+- 改完一处就再诊断一次，确认这一处好了再改下一处。
 
 ## 5. 做完之后
 
-用两三句话告诉玩家：装了什么、用的哪个模型（为什么）、怎么开始玩（启动游戏 → 双击 `start.bat` → 按住 `` ` `` 说话）、想改设置去哪。
+用两三句话告诉玩家：装了什么、用的哪个模型（为什么）、怎么开始玩（启动游戏读档 → 双击 `companion\start.bat` → 按住 `` ` `` 说话）、想改设置去哪。

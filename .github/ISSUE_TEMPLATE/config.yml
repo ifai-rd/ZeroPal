@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: 安装说明和常见问题
-    url: https://github.com/ifai-rd/ZeroPal/blob/main/docs/使用说明.md#常见问题
+    url: https://github.com/ifai-rd/ZeroPal/blob/main/docs/排错.md
     about: 先看安装说明和常见问题，或者让你电脑上的 AI 助手按 skills/zeropal-setup 帮你排查

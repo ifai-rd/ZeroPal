@@ -1,7 +1,9 @@
 """零伴 ZeroPal · 桌面陪伴程序入口。
 
 python -m spiritpal            正常启动（悬浮立绘 + 托盘 + 按键说话）
-python -m spiritpal --check    检查环境（大模型、麦克风、游戏目录）
+python -m spiritpal --check    检查环境（大模型、麦克风、游戏目录）；没过退出码是 1，加 --json 给程序读
+python -m spiritpal --prepare  提前下好语音识别和语音合成的模型（约 1.5GB）
+python -m spiritpal --install-gsv D:\\ --install-voices 声音包.zip   装 GPT-SoVITS 和女声、男声的声音
 python -m spiritpal --voices   试听 Kokoro 中文女声，挑一个喜欢的
 python -m spiritpal --console  不开界面，在命令行里打字聊天（调试用）
 python -m spiritpal --preview-skin 形象 输出.png   画形象三视图（做形象时自查）
@@ -42,43 +44,120 @@ def setup_logging():
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
-def cmd_check(cfg, persona):
+def check_items(cfg) -> list[dict]:
+    """环境检查，每项 {id, ok, need, text, fix}。need=False 的没过也能用。"""
     from .llm import LLM
 
-    ok = True
-    print(f"角色：{persona.name}（{persona.dir}）")
+    out = []
+
+    def add(id_, ok, text, fix="", need=True):
+        out.append({"id": id_, "ok": bool(ok), "need": need, "text": text, "fix": "" if ok else fix})
     rt = resolve_runtime_dir(cfg["game"])
     if rt and rt.exists():
-        print(f"[✓] 找到游戏 mod 通信目录：{rt}")
+        add("game_mod", True, f"找到游戏 mod 通信目录：{rt}")
     else:
-        ok = False
-        print(f"[✗] 没找到游戏 mod 的 runtime 目录（{rt}）。先装游戏内 mod，或在 config.toml 填 game_dir / runtime_dir。")
+        add("game_mod", False, f"没找到游戏 mod 的 runtime 目录（{rt}）",
+            "先运行 install_mod.bat；游戏不在 Steam 默认位置就在 config.local.toml 写 [game] game_dir")
     if not cfg["llm"].get("enabled", True):
-        print("[✓] 省显卡模式：不用大模型，念写好的台词")
+        add("llm", True, "省显卡模式：不用大模型，念写好的台词")
     else:
         llm = LLM(cfg["llm"])
         err = llm.check()
-        print(f"[✓] 大模型可用：{llm.describe()}" if not err else f"[✗] {err}")
-        ok &= not err
+        add("llm", not err, err or f"大模型可用：{llm.describe()}", "按提示装好 Ollama 和模型，或在设置页「灵智」里换别的")
     try:
         import sounddevice as sd
+    except Exception as e:  # noqa: BLE001
+        add("audio", False, f"音频组件异常：{e}", "重新运行 companion\\setup.bat")
+    else:
+        for kind, zh in (("input", "麦克风"), ("output", "扬声器")):
+            try:
+                add(kind, True, f"默认{zh}：{sd.query_devices(kind=kind)['name']}")
+            except Exception as e:  # noqa: BLE001
+                add(kind, False, f"没有可用的{zh}：{e}", f"插上{zh}，在 Windows 声音设置里设成默认" + ("；没有麦克风也能用，只是不能跟她说话" if kind == "input" else ""),
+                    need=kind == "output")
+    for mod, why, need in [("funasr", "语音识别 SenseVoice", True), ("faster_whisper", "语音识别 Whisper（备用，可选）", False),
+                           ("kokoro", "Kokoro 语音", True), ("PySide6", "悬浮立绘", True), ("pynput", "按键", True),
+                           ("ddgs", "联网搜攻略（可选）", False)]:
+        try:
+            __import__(mod)
+            add(mod, True, f"{why}：{mod}")
+        except Exception as e:  # noqa: BLE001  装了但坏了（比如缺 DLL）也算没装好
+            add(mod, False, f"{why}：{mod} 用不了（{e.__class__.__name__}：{e}）", "重新运行 companion\\setup.bat", need)
+    return out
 
-        print(f"[✓] 默认麦克风：{sd.query_devices(kind='input')['name']}")
-        print(f"[✓] 默认扬声器：{sd.query_devices(kind='output')['name']}")
-    except Exception as e:
-        ok = False
-        print(f"[✗] 音频设备异常：{e}")
+
+def cmd_check(cfg, persona, as_json=False) -> int:
+    items = check_items(cfg)
+    ok = all(i["ok"] or not i["need"] for i in items)
+    if as_json:
+        import json
+
+        print(json.dumps({"ok": ok, "persona": persona.name, "items": items}, ensure_ascii=False, indent=1))
+        return 0 if ok else 1
+    print(f"角色：{persona.name}（{persona.dir}）")
+    for i in items:
+        print(f"[{'✓' if i['ok'] else '✗' if i['need'] else '!'}] {i['text']}" + (f"\n     → {i['fix']}" if i["fix"] else ""))
     from .npu import summary
 
     print(f"[i] 英特尔 NPU：{summary(cfg.get('npu', {}) or {})}")
-    for mod, why in [("funasr", "语音识别 SenseVoice"), ("faster_whisper", "语音识别 Whisper（备用，可选）"), ("kokoro", "Kokoro 语音（可选）"), ("PySide6", "悬浮立绘"),
-                     ("pynput", "快捷键"), ("ddgs", "联网搜攻略（可选）")]:
-        try:
-            __import__(mod)
-            print(f"[✓] {why}：{mod}")
-        except ImportError:
-            print(f"[{'!' if '可选' in why else '✗'}] {why}：没装 {mod}")
     print("\n一切正常，可以启动了！" if ok else "\n有问题的项按提示处理后再试。")
+    return 0 if ok else 1
+
+
+def cmd_prepare(cfg) -> int:
+    """提前下好语音模型，第一次启动就不用等。"""
+    from . import readiness
+    from .stt import build_stt
+
+    bad = 0
+    if (cfg.get("tts", {}) or {}).get("engine", "kokoro") != "none":
+        try:
+            if readiness.kokoro_problem():
+                readiness.install_kokoro(print)
+            print("[✓] Kokoro 语音模型")
+        except Exception as e:  # noqa: BLE001
+            bad += 1
+            print(f"[✗] Kokoro 语音模型：{e}")
+    try:
+        print("正在准备语音识别模型，没下过的话约 1GB…")
+        build_stt(cfg["stt"])
+        print("[✓] 语音识别模型")
+    except Exception as e:  # noqa: BLE001
+        bad += 1
+        print(f"[✗] 语音识别模型：{e}")
+    return 1 if bad else 0
+
+
+def cmd_install_voices(gsv_parent: str | None, voices_zip: str | None) -> int:
+    """命令行版的“设置 → 声音 → 下载安装 / 选声音包”。两样都好了就把声音引擎换过去。"""
+    from . import readiness
+    from .settings_store import SettingsStore
+
+    store = SettingsStore()
+    gsv = lambda: (store.get("tts", {}) or {}).get("gptsovits", {}) or {}  # noqa: E731
+    try:
+        if gsv_parent:
+            d = readiness.find_gsv_dir(gsv()) or readiness.find_gsv_dir({}, [Path(gsv_parent)])
+            if not d:
+                if not gsv_parent.isascii():
+                    raise RuntimeError("文件夹路径里有中文，GPT-SoVITS 会启动不了，换一个")
+                d = readiness.install_gsv(Path(gsv_parent), print)
+            store.set("tts.gptsovits.dir", d)
+            store.save_app()
+            print(f"[✓] GPT-SoVITS：{d}")
+        if voices_zip:
+            print(f"[✓] 声音包：放好 {readiness.import_voice_zip(Path(voices_zip))} 个文件")
+    except (RuntimeError, OSError, ValueError) as e:
+        print(f"[✗] {e}")
+        return 1
+    voices = list((APP_DIR / "voices").glob("*/*.ckpt"))
+    if readiness.gsv_problem(gsv()) or not voices:
+        print("还差：" + ("GPT-SoVITS（--install-gsv 文件夹）" if voices else "声音包（--install-voices 声音包.zip）"))
+        return 2
+    store.set("tts.engine", "gptsovits")
+    store.save_app()
+    print("[✓] 声音引擎已换成 GPT-SoVITS，陪伴程序开着的话几秒后自动换上")
+    return 0
 
 
 def cmd_voices(cfg, persona):
@@ -737,7 +816,11 @@ def cmd_skin_tools(args):
 def main():
     ap = argparse.ArgumentParser(prog="spiritpal")
     ap.add_argument("--config", type=Path)
-    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--check", action="store_true", help="检查环境，没过退出码是 1")
+    ap.add_argument("--json", action="store_true", help="和 --check 一起用，输出 JSON")
+    ap.add_argument("--prepare", action="store_true", help="提前下好语音识别和语音合成的模型（约 1.5GB）")
+    ap.add_argument("--install-gsv", metavar="文件夹", help="把 GPT-SoVITS 装到这个文件夹里（下载约 8GB，要留 25GB）；里面已经有就直接用")
+    ap.add_argument("--install-voices", metavar="声音包.zip", help="放好声音包（ZeroPal-voices.zip）")
     ap.add_argument("--voices", action="store_true")
     ap.add_argument("--console", action="store_true")
     ap.add_argument("--preview-skin", nargs=2, metavar=("形象文件或名字", "输出.png"),
@@ -746,6 +829,9 @@ def main():
                     help="把 3D 模型转成像素风形象文件")
     ap.add_argument("--npu-setup", nargs="?", const="all", metavar="tts,stt,guides,llm",
                     help="英特尔 NPU 加速：下载/转换要用的模型（默认全部）")
+    for s in (sys.stdout, sys.stderr):   # 输出被重定向时中文 Windows 默认用 GBK，打印 ✓ 会直接报错
+        if s is not None and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8" if not s.isatty() else s.encoding, errors="replace")
     args = ap.parse_args()
     if args.preview_skin or args.voxelize:
         cmd_skin_tools(args)
@@ -755,14 +841,19 @@ def main():
         from .npu import cmd_setup
 
         sys.exit(cmd_setup(load_config(args.config), args.npu_setup))
-    if not (args.check or args.voices):
+    if args.install_gsv or args.install_voices:
+        sys.exit(cmd_install_voices(args.install_gsv, args.install_voices))
+    if not (args.check or args.voices or args.prepare):
         # 实机：开了 7 个陪伴程序，一动就一起说一串。只留一个（日志也要在拿到锁之后再开，不然会把正在跑的那个的日志清空）
         from .singleton import acquire
 
         if not acquire(APP_DIR / "spiritpal.lock"):
             print("陪伴程序已经在运行了，这个不再重复启动。（想重开请先在托盘里退出原来那个）")
             return
-    setup_logging()
+    if args.check or args.voices or args.prepare:   # 只查一下：别把 spiritpal.log 清空，排错要看上次的日志
+        logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    else:
+        setup_logging()
     cfg = load_config(args.config)
     global _CFG_PATH
     _CFG_PATH = args.config
@@ -775,8 +866,10 @@ def main():
             ensure_hf_mirror()
     if not args.check:
         apply_perf(cfg.get("perf", {}) or {})
+    if args.prepare:
+        sys.exit(cmd_prepare(cfg))
     if args.check:
-        cmd_check(cfg, persona)
+        sys.exit(cmd_check(cfg, persona, args.json))
     elif args.voices:
         cmd_voices(cfg, persona)
     elif args.console:

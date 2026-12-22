@@ -1,12 +1,17 @@
-﻿# ZeroPal（零伴）环境诊断：只读，不改任何文件。
+﻿# ZeroPal（零伴）环境诊断：只读，不改任何文件。最后会列出「下一步」该运行什么。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts\diagnose.ps1 [-GameDir "D:\...\PBZ"]
 param([string]$GameDir = "")
 $ErrorActionPreference = "Continue"
+# 从 PowerShell 7 里启动 5.1 时会带来 7 的模块路径，Get-CimInstance 这些命令就找不到：换回系统自己的
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine") }
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..\..")
-$R = [ordered]@{}
-function Say($k, $v) { $R[$k] = $v; Write-Host ("{0,-14} {1}" -f $k, $v) }
+$Info = [ordered]@{}
+$Next = New-Object System.Collections.Generic.List[string]
+$Installer = "powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 -Yes"
+$fix = @{ mod = $false; model = $false; companion = $false; voice = $false }
+function Say($k, $v) { $Info[$k] = $v; Write-Host ("{0,-14} {1}" -f $k, $v) }
 function Tail($path, $n) {
     if (Test-Path $path) { Get-Content $path -Tail $n -Encoding UTF8 -ErrorAction SilentlyContinue } else { @() }
 }
@@ -22,11 +27,11 @@ if ($smi) {
     $g = (& nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader,nounits | Select-Object -First 1) -split ",\s*"
     Say "显卡" $g[0]
     Say "显存MB" ("总 {0}，已用 {1}" -f $g[1], $g[2])
-    $R["vram_total_mb"] = [int]$g[1]
+    $Info["vram_total_mb"] = [int]$g[1]
 } else {
     $v = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1
     Say "显卡" ("{0}（没有 nvidia-smi，显存未知）" -f $v.Name)
-    $R["vram_total_mb"] = $null
+    $Info["vram_total_mb"] = $null
 }
 $freeC = (Get-PSDrive C -ErrorAction SilentlyContinue).Free
 Say "C盘剩余GB" ([math]::Round($freeC / 1GB, 1))
@@ -56,17 +61,32 @@ $exeDir = $null
 if ($GameDir) {
     foreach ($p in @("platform\steam", "platform\wegame")) { if (Test-Path (Join-Path $GameDir "$p\PBZ.exe")) { $exeDir = Join-Path $GameDir $p; break } }
 }
-Say "游戏在运行" ([bool](Get-Process PBZ -ErrorAction SilentlyContinue))
+$gameOn = [bool](Get-Process PBZ -ErrorAction SilentlyContinue)
+Say "游戏在运行" $gameOn
+if (-not $exeDir) { $Next.Add("问玩家游戏装在哪（Steam 里右键游戏 → 管理 → 浏览本地文件），后面的命令都加上 -GameDir 那个目录") | Out-Null }
 if ($exeDir) {
     $ue = (Test-Path (Join-Path $exeDir "dwmapi.dll")) -and (Test-Path (Join-Path $exeDir "ue4ss"))
-    Say "UE4SS" ($(if ($ue) { "已装" } else { "没装（见技能说明 2.1）" }))
+    Say "UE4SS" ($(if ($ue) { "已装" } else { "没装" }))
+    if (-not $ue) { $fix.mod = $true }
     $modDir = Join-Path $exeDir "ue4ss\Mods\SpiritPal"
     $modsTxt = Join-Path $exeDir "ue4ss\Mods\mods.txt"
     $enabled = (Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw) -match "(?m)^\s*SpiritPal\s*:\s*1")
     $ver = ""
     if (Test-Path "$modDir\Scripts\main.lua") { $m = Select-String -Path "$modDir\Scripts\main.lua" -Pattern 'VERSION = "([^"]+)"' | Select-Object -First 1; if ($m) { $ver = $m.Matches[0].Groups[1].Value } }
-    Say "零伴mod" ($(if (Test-Path $modDir) { "已装 v$ver，" + $(if ($enabled) { "已启用" } else { "mods.txt 里没启用" }) } else { "没装（运行 install_mod.bat）" }))
-    $R["runtime_dir"] = Join-Path $modDir "runtime"
+    Say "零伴mod" ($(if (Test-Path $modDir) { "已装 v$ver，" + $(if ($enabled) { "已启用" } else { "mods.txt 里没启用" }) } else { "没装" }))
+    $here = Select-String -Path (Join-Path $Root "game-mod\ue4ss\Mods\SpiritPal\Scripts\main.lua") -Pattern 'VERSION = "([^"]+)"' | Select-Object -First 1
+    if ($here) { $here = $here.Matches[0].Groups[1].Value }
+    if (-not $enabled -or -not $ver -or ($here -and $here -ne $ver)) { $fix.mod = $true }
+    $packs = @(Get-ChildItem (Join-Path $GameDir "ProjectPBZ\Content\Paks\~mods") -Filter "zzz_ZeroPal_*_P.ucas" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name -replace '^zzz_ZeroPal_|_P\.ucas$', '' })
+    Say "精细模型包" ($(if ($packs) { $packs -join ", " } else { "没装（没有也能用，会显示简单模型）" }))
+    if (-not $packs) { $fix.mod = $true }
+    $state = Join-Path $modDir "runtime\state.json"
+    if (Test-Path $state) {
+        $age = [int]((Get-Date) - (Get-Item $state).LastWriteTime).TotalSeconds
+        Say "游戏内mod" ($(if ($age -lt 10) { "正在运行（state.json $age 秒前刚写过）" } else { "现在没在运行（state.json 上次写是 $age 秒前）" }))
+        $Info["mod_live"] = ($age -lt 10)
+    } else { Say "游戏内mod" "还没运行过（进游戏读档后才会有 state.json）"; $Info["mod_live"] = $false }
+    $Info["runtime_dir"] = Join-Path $modDir "runtime"
     $ueLog = Tail (Join-Path $exeDir "ue4ss\UE4SS.log") 400 | Where-Object { $_ -match "SpiritPal" } | Select-Object -Last 5
     if ($ueLog) { Write-Host "UE4SS.log 里的零伴记录："; $ueLog | ForEach-Object { Write-Host "  $_" } }
     $spLog = Tail (Join-Path $modDir "runtime\spiritpal.log") 15
@@ -77,14 +97,28 @@ Write-Host "`n== 陪伴程序 =="
 $py = Get-Command py -ErrorAction SilentlyContinue
 Say "Python" ($(if ($py) { ((& py -0p 2>$null) -join "; ") } else { "没装（需要 3.12）" }))
 $venv = Join-Path $Root "companion\.venv\Scripts\python.exe"
-Say "依赖环境" ($(if (Test-Path $venv) { "已装（companion\.venv）" } else { "没装（运行 companion\setup.bat）" }))
+Say "依赖环境" ($(if (Test-Path $venv) { "已装（companion\.venv）" } else { "没装" }))
+if (-not (Test-Path $venv)) { $fix.companion = $true }
+$kokoro = Test-Path (Join-Path $(if ($env:HF_HOME) { $env:HF_HOME } else { Join-Path $HOME ".cache\huggingface" }) "hub\models--hexgrad--Kokoro-82M-v1.1-zh\snapshots")
+$sense = [bool](Get-ChildItem (Join-Path $HOME ".cache\modelscope") -Recurse -Filter "model.pt" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "SenseVoice" })
+Say "语音模型" ("合成 Kokoro：{0}；识别 SenseVoice：{1}" -f $(if ($kokoro) { "已下载" } else { "没下载" }), $(if ($sense) { "已下载" } else { "没下载" }))
+if (-not $kokoro -or -not $sense) { $fix.voice = $true }
+$comp = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "-m\s+spiritpal(\s|$)" -and $_.CommandLine -notmatch "--(check|prepare|install)" })
+$logAll = Tail (Join-Path $Root "companion\spiritpal.log") 3000
+$ready = [bool]($logAll | Where-Object { $_ -match "准备就绪" })
+$linked = [bool]($logAll | Where-Object { $_ -match "已连上游戏" })
+Say "陪伴程序在运行" ($(if (-not $comp) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
 $local = Join-Path $Root "companion\config.local.toml"
 Say "本地配置" ($(if (Test-Path $local) { "有 config.local.toml" } else { "无（全部默认）" }))
 $model = "qwen3.5:4b"
 foreach ($f in @((Join-Path $Root "companion\config.toml"), $local)) {
     if (Test-Path $f) { $m = Select-String -Path $f -Pattern '^\s*model\s*=\s*"([^"]+)"' | Where-Object { $_.Line -notmatch "Qwen/" } | Select-Object -First 1; if ($m) { $model = $m.Matches[0].Groups[1].Value } }
 }
-Say "当前大模型" $model
+$cfgText = $(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" })
+$prov = [regex]::Match($cfgText, '(?m)^\s*provider\s*=\s*"([^"]+)"').Groups[1].Value
+$llmOff = $cfgText -match '(?ms)^\s*\[llm\][^\[]*?^\s*enabled\s*=\s*false'
+$needOllama = (-not $llmOff) -and (-not $prov -or $prov -eq "ollama")
+Say "当前大模型" ($(if ($llmOff) { "关着（省显卡模式）" } elseif ($needOllama) { $model } else { "$prov（不用 Ollama）" }))
 function Get-OllamaModels {
     # 不能用 ollama list：服务没开时它会拉起后台服务，服务占着输出管道，脚本就一直等下去
     try {
@@ -102,20 +136,38 @@ if ($ol) {
     $names = @(Get-OllamaModels)
     Say "Ollama模型" ($(if ($names) { $names -join ", " } else { "一个都没有" }))
     Say "模型已下载" ($names -contains $model)
+    if ($needOllama -and $names -notcontains $model) { $fix.model = $true }
     try {
         $ps = (Invoke-RestMethod "http://127.0.0.1:11434/api/ps" -TimeoutSec 3 -ErrorAction Stop).models
         if ($ps) { Say "显存里的模型" (($ps | ForEach-Object { $_.name }) -join ", ") }
     } catch { Say "Ollama服务" "没在运行（陪伴程序启动时会自动拉起）" }
 } else {
-    Say "Ollama" "没装（winget install -e --id Ollama.Ollama）"
+    Say "Ollama" "没装"
+    if ($needOllama) { $fix.model = $true }
 }
 $cLog = Tail (Join-Path $Root "companion\spiritpal.log") 400 | Where-Object { $_ -match "ERROR|WARNING|失败|错误|Traceback" } | Select-Object -Last 8
 if ($cLog) { Write-Host "陪伴程序最近的报错："; $cLog | ForEach-Object { Write-Host "  $_" } }
 
 Write-Host "`n== 建议的大模型 =="
-$vr = $R["vram_total_mb"]
+$vr = $Info["vram_total_mb"]
 $rec = if ($null -eq $vr) { "qwen3.5:2b（没有 N 卡，用 CPU 跑）" } elseif ($vr -ge 15000) { "qwen3.5:9b" } elseif ($vr -ge 7500) { "qwen3.5:4b" } else { "qwen3.5:2b" }
 Say "推荐" $rec
 
+Write-Host "`n== 下一步 =="
+if ($fix.mod -and $exeDir) {
+    if ($gameOn) { $Next.Add("请玩家先退出游戏") | Out-Null }
+    $Next.Add("$Installer -Step mod") | Out-Null
+}
+if ($fix.model) { $Next.Add("$Installer -Step model") | Out-Null }
+if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
+if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
+if (-not $Next.Count) {
+    if (-not $comp) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
+    if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
+    if ($comp -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
+}
+$n = 0; $Next | ForEach-Object { $n++; Write-Host "$n. $_" }
+$Info["next"] = @($Next)
+
 Write-Host "`n== JSON =="
-$R | ConvertTo-Json -Compress
+$Info | ConvertTo-Json -Compress

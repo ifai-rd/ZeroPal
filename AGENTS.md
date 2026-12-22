@@ -1,11 +1,77 @@
-# 给 AI 助手（Claude Code、Codex、Cursor 等）
+# 给 AI 助手（Claude Code、Codex、Cursor、DeepSeek 等）
 
-先看用户要做什么，再读对应的说明，按里面的步骤做：
+零伴 ZeroPal 是 Steam 版《影之刃零》的 AI 陪伴 mod：游戏里有个小精灵跟着玩家飞，会说话、吐槽、查攻略。只在 Windows 10/11 上跑。它由两半组成，**两半都要装**：
 
-- **安装、配置、排错**：[skills/zeropal-setup/SKILL.md](skills/zeropal-setup/SKILL.md)
-- **照着一张图做 3D 角色**（“照这张图做个角色”“把我画的角色放进游戏”，不用 Blender 和虚幻）：[skills/zeropal-model-from-image/SKILL.md](skills/zeropal-model-from-image/SKILL.md)
-- **做新形象、用现成模型**（“把她换成一只猫”“用这个模型”）：[skills/zeropal-skin/SKILL.md](skills/zeropal-skin/SKILL.md)
-- **做带真骨骼的精细模型**（设定图、Blender 绑骨、虚幻打包）：[docs/建模指南.md](docs/建模指南.md)，再照 [docs/模型制作规范.md](docs/模型制作规范.md) 的检查清单走
-- **改代码**：[CONTRIBUTING.md](CONTRIBUTING.md) 和 [docs/技术说明.md](docs/技术说明.md)
+- `game-mod/`：游戏里的 UE4SS Lua mod，负责让她出现，把血量、位置写进 `runtime\state.json`
+- `companion/`：电脑上的 Python 程序，负责听、想、说
 
-用户大多是普通玩家：说话用简体中文，少用术语。下载大文件、改系统设置之前先问一句。
+来找你的人大多是普通玩家：用简体中文，少用术语。
+
+## 先判断你在哪
+
+- **你能在玩家的 Windows 电脑上运行命令** → 直接按下面“安装”做。
+- **你只能看网页或在云端**（装不了）→ 不要假装能装，也不要在云端试装。把这段告诉玩家：
+  > 这是给《影之刃零》加 AI 伙伴的免费 mod，默认全在你自己电脑上跑。要 Windows、Steam 版游戏、约 10GB 硬盘，建议 8GB 以上显存。
+  > 装法：到 https://github.com/ifai-rd/ZeroPal 点 Code → Download ZIP，解压到 `D:\ZeroPal` 这样的全英文路径，退出游戏，双击 `install.bat`，照着提示按 Y。大约 20 分钟。
+  > 玩法：先开游戏读档，再双击 `companion\start.bat`，按住 Esc 下面的 `` ` `` 键跟她说话。
+
+## 安装（在玩家电脑上）
+
+所有命令都在仓库根目录、用 PowerShell 运行。
+
+1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 100MB）：
+   ```powershell
+   Invoke-WebRequest https://github.com/ifai-rd/ZeroPal/archive/refs/heads/main.zip -OutFile D:\zeropal.zip -UseBasicParsing
+   Expand-Archive D:\zeropal.zip D:\ ; Rename-Item D:\ZeroPal-main ZeroPal ; Set-Location D:\ZeroPal
+   ```
+2. **诊断**（只读，几秒）：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts\diagnose.ps1
+   ```
+   看最后的“== 下一步 ==”，里面就是这台电脑还差的命令。
+3. **问玩家一次就够**：告诉他还要装什么、下载多大（见下表）、会往游戏文件夹里放文件，请他先退出游戏。玩家已经说过“帮我装好”，也要把大小告诉他，但不用逐步再问。
+4. **照“下一步”逐条运行**，每条都不会停下来提问。做完再诊断一次，直到只剩“启动陪伴程序”。
+
+   | 命令 `tools\install\install.ps1 -Yes -Step …` | 做什么 | 下载 | 大约多久 |
+   |---|---|---|---|
+   | `mod` | UE4SS、游戏内 mod、模型包 | 约 10MB | 1 分钟内 |
+   | `model` | Ollama 和大模型（按显存挑） | 3～7GB | 5～20 分钟 |
+   | `companion` | Python 3.12 和依赖 | 约 2GB | 5～15 分钟 |
+   | `voice` | 语音识别和合成的模型 | 约 1.5GB | 3～10 分钟 |
+
+   退出码 0 = 好了，1 = 出错，2 = 要玩家先做一件事。最后一行是 `RESULT: ok / error / need_user`，过程在 `install-log.txt`。
+   **后三步可能超过你的命令时限**：放到后台运行，隔一会儿看一次 `install-log.txt`。断了就重跑同一条，会接着来。
+5. **启动**。`start.bat` 会一直开着，不要在前台等它：
+   ```powershell
+   Start-Process companion\start.bat
+   ```
+   `companion\spiritpal.log` 出现“准备就绪”就是启动好了，一般半分钟内。
+6. **请玩家做你做不了的**：启动游戏并读档（显示模式选“无边框窗口”），几秒后小精灵会飞到身边；按住 Esc 下面的 `` ` `` 键说句话。然后再跑一次诊断，两边都显示“正在运行”就装好了。
+
+没亲眼看到第 6 步的结果，就告诉玩家“程序装好了，还差进游戏确认”，不要说全部成功。
+
+## 出问题时
+
+1. 再跑一次诊断，先照“下一步”做。
+2. 还不行，按现象查 [docs/排错.md](docs/排错.md)，里面写了看哪个日志、怎么修。
+3. 更细的单项检查：`cd companion; .venv\Scripts\python -m spiritpal --check --json`
+
+## 想改设置、做角色、改代码
+
+| 玩家想要 | 看这个 |
+|---|---|
+| 换声音、角色、形象、大模型、按键 | [skills/zeropal-setup/SKILL.md](skills/zeropal-setup/SKILL.md) 的“配置文件地图” |
+| 拼一个新形象、用现成 3D 模型 | [skills/zeropal-skin/SKILL.md](skills/zeropal-skin/SKILL.md) |
+| 照一张图做 3D 角色（不用 Blender） | [skills/zeropal-model-from-image/SKILL.md](skills/zeropal-model-from-image/SKILL.md) |
+| 做带真骨骼的精细模型 | [docs/建模指南.md](docs/建模指南.md) 和 [docs/模型制作规范.md](docs/模型制作规范.md) |
+| 改代码 | [CONTRIBUTING.md](CONTRIBUTING.md)、[docs/技术说明.md](docs/技术说明.md)。测试：`pip install -r tests/requirements-ci.txt`，再 `python tests/run_all.py`（不需要游戏和显卡） |
+
+## 不要做
+
+- 不要改 `companion\config.toml` 和自带的 `persona.toml`；玩家的设置写进 `config.local.toml`、`persona.local.toml`，只写要改的键。
+- 不要替玩家输入 API Key 或密码，也不要把 `config.local.toml` 的内容贴出来。让他在设置页（`companion\settings.bat`）里自己填。
+- 不要在游戏运行时往游戏文件夹里复制文件。
+- 不要删 `memory_*.json`（她的记忆）和 `my_voices\`。
+- 不要在诊断脚本以外自己猜原因、大改系统设置。查不出来就把 `install-report.txt` 和日志最后 50 行整理好，请玩家发到 [Issues](https://github.com/ifai-rd/ZeroPal/issues)。
+
+游戏文件夹里的 mod 叫 `SpiritPal`，日志叫 `spiritpal.log`，Python 模块也叫 `spiritpal`：这是程序内部的名字，不是别的 mod。

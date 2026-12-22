@@ -5,6 +5,7 @@ echo ==== 零伴 ZeroPal 陪伴程序：安装依赖 ====
 where py >nul 2>nul
 if errorlevel 1 (
   echo 没找到 Python 3.12。
+  if defined SPIRITPAL_NO_PAUSE goto :nopython
   where winget >nul 2>nul
   if errorlevel 1 goto :nopython
   choice /c YN /m "要我用 Windows 自带的 winget 自动安装 Python 3.12 吗（约 30MB）"
@@ -39,6 +40,7 @@ if /i "%SPIRITPAL_MODEL%"=="none" goto :check
 rem Offer to pull the model if it is missing. Look on disk: "ollama list" in a pipe hangs when the service is not running.
 set "OLLAMA_DIR=%OLLAMA_MODELS%"
 if not defined OLLAMA_DIR set "OLLAMA_DIR=%USERPROFILE%\.ollama\models"
+if defined SPIRITPAL_NO_PAUSE goto :check
 where ollama >nul 2>nul
 if not errorlevel 1 (
   if not exist "%OLLAMA_DIR%\manifests\registry.ollama.ai\library\%SPIRITPAL_MODEL::=\%" (
@@ -52,6 +54,12 @@ echo.
 :check
 echo ==== 检查环境 ====
 python -m spiritpal --check
+if errorlevel 1 (
+  echo.
+  echo 依赖装好了，但上面打 ✗ 的项还要处理，办法见 docs\排错.md。
+  if not defined SPIRITPAL_NO_PAUSE pause
+  exit /b 3
+)
 echo.
 echo 装好了！双击 start.bat 启动；想换形象、声音、性格，双击 settings.bat。
 if not defined SPIRITPAL_NO_PAUSE pause
@@ -61,4 +69,5 @@ exit /b 0
 echo 请先手动安装 Python 3.12：https://www.python.org/downloads/
 echo 国内打不开就用镜像：https://registry.npmmirror.com/binary.html?path=python/3.12.10/ 下载 python-3.12.10-amd64.exe
 echo 安装时一定要勾选 Add python.exe to PATH，装完再双击 setup.bat。
-pause & exit /b 1
+if not defined SPIRITPAL_NO_PAUSE pause
+exit /b 1

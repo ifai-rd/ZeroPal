@@ -1,6 +1,8 @@
 ﻿# 零伴 ZeroPal：把游戏内 mod 装进《影之刃零》（需要先装好 PBZ 专用 UE4SS）
 param([string]$GameDir = "")
 $ErrorActionPreference = "Stop"
+# 从 PowerShell 7 里启动 5.1 时会带来 7 的模块路径，Get-CimInstance 这些命令就找不到：换回系统自己的
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine") }
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 function Find-Game {
@@ -82,8 +84,11 @@ if ($packs.Count) {
         Write-Host "已装精细模型包：$($packs.Count) 个文件 → $packDst" -ForegroundColor Green
     } catch {
         Write-Host "精细模型包没复制成功（游戏开着时文件会被占用）。退出游戏后再双击一次 install_mod.bat。" -ForegroundColor Yellow
+        $packFail = $true
     }
 } else {
     Write-Host "没有精细模型包，先用简单模型。想要奥瑞莉等精细模型：下载模型包，解压到 model-packs 文件夹，再双击 install_mod.bat。" -ForegroundColor Yellow
 }
 Write-Host "mods.txt 已启用 SpiritPal。启动游戏、读档，大约 2 秒后精灵就会出现在你右肩旁边。"
+if ($packFail) { exit 1 }
+exit 0

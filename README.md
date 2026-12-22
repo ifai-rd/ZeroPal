@@ -4,6 +4,9 @@
 
 ![三个精细模型：奥瑞莉、薇莉瑟、Yolumo](docs/looks.jpg)
 
+> **AI 助手（Agent）请先读 [AGENTS.md](AGENTS.md)**：怎么跟玩家介绍、怎么一条条命令装好、出问题怎么查，都在里面。
+> 人自己装，看下面的[安装](#安装)。
+
 ## 她能做什么
 
 - **跟着你飞**：在你身边飞，跑起来贴身跟上，战斗时自己让开视野，过场动画时自动隐身。
@@ -28,7 +31,19 @@
 
 ## 安装
 
-大约 20 分钟，大部分时间在下载模型。
+两种装法选一种，大约 20 分钟，大部分时间在下载模型。
+
+### 让 AI 助手帮你装
+
+电脑上有能运行命令的 AI 助手（DeepSeek、Claude Code、Codex、Cursor 等），先退出游戏，再把这句话发给它：
+
+```
+帮我在这台电脑上装好零伴：https://github.com/ifai-rd/ZeroPal 。先读仓库里的 AGENTS.md，照着做，装到 D:\ZeroPal。
+```
+
+以后出了问题，在 `D:\ZeroPal` 里打开它，说“零伴出问题了，帮我查一下”，再说清楚现象就行。
+
+### 自己装
 
 1. 点页面上的 Code → Download ZIP，或者到 [Releases](https://github.com/ifai-rd/ZeroPal/releases) 下载 `ZeroPal-vX.Y.Z.zip`
 2. 解压到**全英文路径**，比如 `D:\ZeroPal`
@@ -38,9 +53,7 @@
 
 只想看看电脑够不够，双击 **`check_pc.bat`**，它什么都不装。
 
-**电脑上有 AI 编程助手？**（Claude Code、Codex、Cursor 等）在这个文件夹里打开它，说一句“帮我装好零伴”就行，它会照着 [安装技能](skills/zeropal-setup/SKILL.md) 做。
-
-装完以后：双击 `companion\start.bat` 启动陪伴程序，再开游戏读档，几秒后她就会飞到你身边。想换成女声、男声的声音，看 [GPT-SoVITS 声音](docs/使用说明.md#gpt-sovits-声音推荐)。哪一步卡住了，看 [安装说明](docs/安装说明.md) 和 [常见问题](docs/使用说明.md#常见问题)。
+装完以后：双击 `companion\start.bat` 启动陪伴程序，再开游戏读档，几秒后她就会飞到你身边。想换成女声、男声的声音，看 [GPT-SoVITS 声音](docs/使用说明.md#gpt-sovits-声音推荐)。哪一步卡住了，看 [安装说明](docs/安装说明.md) 和 [排错](docs/排错.md)。
 
 ## 换形象，或者自己做一个
 
@@ -70,13 +83,13 @@
 | `companion/` | 桌面陪伴程序（Python）：听、想、说，还有设置页面 |
 | `model-packs/` | 三个精细模型包，安装时自动放进游戏 |
 | `assets/models/` | 精细模型的源文件 |
-| `skills/` | 给 AI 助手看的操作说明 |
+| `AGENTS.md`、`skills/` | 给 AI 助手看的操作说明 |
 | `docs/` | 说明文档 |
 | `tools/`、`tests/` | 安装、绑骨、打包脚本，自动测试 |
 
 ## 文档
 
-- 玩家：[安装说明](docs/安装说明.md) · [使用说明](docs/使用说明.md) · [机制与理念](docs/机制与理念.md)
+- 玩家：[安装说明](docs/安装说明.md) · [使用说明](docs/使用说明.md) · [排错](docs/排错.md) · [机制与理念](docs/机制与理念.md)
 - 做角色：[建模指南](docs/建模指南.md) · [制作规范和检查清单](docs/模型制作规范.md) · [模型调试手册](docs/模型调试手册.md)
 - 开发：[技术说明](docs/技术说明.md) · [参与开发](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 

@@ -1,9 +1,22 @@
 ﻿# 零伴 ZeroPal 一键安装：先给电脑做个体检，再一步一步装好（每一步都会先问你）。
 # 用法：双击仓库根目录的 install.bat；只想体检不装东西：双击 check_pc.bat
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 [-CheckOnly] [-GameDir "D:\...\PBZ"] [-Yes]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 [-CheckOnly] [-GameDir "D:\...\PBZ"] [-Yes] [-Step 哪一步]
+# 给 AI 助手和脚本用（全程不停下来问）：
+#   -Yes           每一步都当作同意，不等按键。要先征得玩家同意再用
+#   -Step          只做一步：mod（UE4SS、游戏内 mod、模型包）/ model（Ollama 和大模型）/ companion（Python 和依赖）/ voice（提前下好语音模型）。不写 = 全部
+#   -Model         指定大模型，比如 qwen3.5:2b；none = 省显卡模式。不写 = 按显卡推荐
+#   -UE4SSZip      自己下载好的 UE4SS 压缩包路径（连不上 GitHub 时用）
+#   -Force         体检有不满足的项也继续
+#   退出码：0 = 好了；1 = 出错；2 = 要玩家先做一件事（看最后的「还差」）。过程同时记在 install-log.txt
 # 体检结果会存到仓库根目录的 install-report.txt，求助时把它发给别人（里面没有密码、账号这类东西）。
-param([switch]$CheckOnly, [string]$GameDir = "", [switch]$Yes)
+param([switch]$CheckOnly, [string]$GameDir = "", [switch]$Yes,
+      [ValidateSet("all", "mod", "model", "companion", "voice")][string]$Step = "all",
+      [string]$Model = "", [string]$UE4SSZip = "", [switch]$Force)
 $ErrorActionPreference = "Continue"
+# 从 PowerShell 7 里启动 5.1 时会带来 7 的模块路径，Get-CimInstance 这些命令就找不到：换回系统自己的
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine") }
+$ProgressPreference = "SilentlyContinue"   # 5.1 的进度条会让下载慢很多倍
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 try { $Host.UI.RawUI.WindowTitle = $(if ($CheckOnly) { "零伴 ZeroPal 电脑体检" } else { "零伴 ZeroPal 一键安装" }) } catch {}
 
@@ -11,6 +24,17 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Companion = Join-Path $Root "companion"
 $Report = New-Object System.Collections.Generic.List[string]
 $Problems = New-Object System.Collections.Generic.List[string]
+$Todo = New-Object System.Collections.Generic.List[string]      # 要玩家自己做的
+$Failed = New-Object System.Collections.Generic.List[string]    # 出错的
+function Doing($s) { return ($Step -eq "all" -or $Step -eq $s) }
+function Finish {
+    if ($Failed.Count) { Write-Host "出错：" -ForegroundColor Red; $Failed | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red } }
+    if ($Todo.Count) { Write-Host "还差：" -ForegroundColor Yellow; $Todo | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow } }
+    $code = $(if ($Failed.Count) { 1 } elseif ($Todo.Count) { 2 } else { 0 })
+    if ($Yes) { Write-Host "RESULT: $(@('ok', 'error', 'need_user')[$code])"; try { Stop-Transcript | Out-Null } catch {} }
+    else { Read-Host "按回车关闭" | Out-Null }
+    exit $code
+}
 
 function Pad($t, $w) {
     # 中文在终端里占两格，按显示宽度补空格，中英文混排的行才对得齐
@@ -92,7 +116,38 @@ function Get-Recommendation($vramMb, $isNvidia, $ramGb, $threads) {
     return @{ mode = "nogpu"; model = ""; why = "显卡和 CPU 都不太够跑本地大模型。推荐「省显卡模式」：事件来了念写好的台词，零延迟、不占显卡，但不能聊天；想聊天就在设置页 → 灵智 里接远程 AI" }
 }
 
+# ------------------------------------------------------------------ 自动装 UE4SS：从它的官方 Release 下载、核对校验码、解压到 PBZ.exe 旁边
+function Install-UE4SS($exeDir, $zip) {
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("zeropal-ue4ss-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    try {
+        if (-not $zip) {
+            $rel = Invoke-RestMethod "https://api.github.com/repos/KintaroModding/ue4ss/releases/latest" -Headers @{ "User-Agent" = "installer" } -TimeoutSec 20 -ErrorAction Stop
+            $a = $rel.assets | Where-Object { $_.name -like "phantombladezero_ue4ss_*.zip" } | Select-Object -First 1
+            if (-not $a) { throw "最新的 Release 里没有 phantombladezero_ue4ss_ 开头的 zip" }
+            Write-Host "正在下载 $($a.name)（$([math]::Round($a.size / 1MB, 1)) MB）..."
+            $zip = Join-Path $tmp $a.name
+            Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop
+            $s = $rel.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+            if ($s) {
+                $sumFile = Join-Path $tmp "SHA256SUMS.txt"
+                Invoke-WebRequest $s.browser_download_url -OutFile $sumFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+                $line = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($a.name) } | Select-Object -First 1
+                if ($line -and ($line -notmatch (Get-FileHash $zip -Algorithm SHA256).Hash)) { throw "下载的 zip 和官方校验码对不上，没有安装" }
+            }
+        }
+        $out = Join-Path $tmp "x"
+        Expand-Archive -LiteralPath $zip -DestinationPath $out -Force -ErrorAction Stop
+        $dll = Get-ChildItem $out -Recurse -File -Filter "dwmapi.dll" | Select-Object -First 1
+        if (-not $dll -or -not (Test-Path (Join-Path $dll.DirectoryName "ue4ss"))) { throw "zip 里没有 dwmapi.dll 和 ue4ss 文件夹，不是影之刃零用的那个" }
+        Copy-Item (Join-Path $dll.DirectoryName "*") -Destination $exeDir -Recurse -Force -ErrorAction Stop
+        return ""
+    } catch { return "$($_.Exception.Message)" }
+    finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 # ================================================================== 1. 体检
+if ($Yes -and -not $CheckOnly) { try { Start-Transcript -Path (Join-Path $Root "install-log.txt") -Force | Out-Null } catch {} }
 Title "第 1 步：电脑体检（只看不改）"
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
 $build = [int]($os.BuildNumber)
@@ -197,6 +252,8 @@ if ($ollama) {
 # ---- 推荐
 Title "推荐的玩法"
 $rec = Get-Recommendation $vram $isNvidia $ramGb $threads
+if ($Model -eq "none") { $rec = @{ mode = "nogpu"; model = ""; why = "按你说的用「省显卡模式」：念写好的台词，不能聊天" } }
+elseif ($Model) { $rec = @{ mode = "local"; model = $Model; why = "按你指定的" } }
 if ($rec.mode -eq "local") { Ok "大模型" ("{0}：{1}" -f $rec.model, $rec.why) } else { Warn "大模型" $rec.why }
 Info "语音" "语音识别（SenseVoice）和语音合成（Kokoro）都在 CPU 上跑，不占显卡"
 Info "游戏设置" "游戏用「无边框窗口」，桌面立绘才能盖在游戏上面"
@@ -211,16 +268,36 @@ if ($Problems.Count) {
     $Problems | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
 }
 if ($CheckOnly) { exit 0 }
+if ($Problems.Count -and $Yes -and -not $Force) {
+    $Problems | ForEach-Object { $Todo.Add("体检没过：$_") | Out-Null }
+    $Todo.Add("解决上面的问题再运行；确定要继续就加 -Force") | Out-Null
+    Finish
+}
 if ($Problems.Count -and -not (Ask "还要继续安装吗")) { exit 1 }
 
 # ================================================================== 2. UE4SS + 游戏内 mod
+if (Doing "mod") {
 Title "第 2 步：游戏内 mod"
-if (Get-Process PBZ -ErrorAction SilentlyContinue) {
+$gameOn = [bool](Get-Process PBZ -ErrorAction SilentlyContinue)
+if ($gameOn -and $Yes) { $Todo.Add("游戏正在运行：退出游戏，再运行一次 -Step mod") | Out-Null }
+elseif (-not $exeDir) { $Todo.Add("没找到游戏：用 -GameDir 写明游戏目录（里面有 ProjectPBZ 和 platform）") | Out-Null }
+else {
+if ($gameOn) {
     Write-Host "游戏正在运行。请先退出游戏，再按回车继续。" -ForegroundColor Yellow
     Read-Host | Out-Null
 }
 if ($exeDir -and -not $ue4ss) {
-    Write-Host "要先装 UE4SS（游戏的 mod 加载器，别人做的开源工具）："
+    Write-Host "要先装 UE4SS（游戏的 mod 加载器，别人做的开源工具，从它的 GitHub Release 下载）。"
+    if ($UE4SSZip -or (Ask "要我自动下载并装好 UE4SS 吗")) {
+        $err = Install-UE4SS $exeDir $UE4SSZip
+        if ($err) { Write-Host "自动安装没成功：$err" -ForegroundColor Yellow }
+        else { $ue4ss = $true; Write-Host "UE4SS 装好了：$exeDir" -ForegroundColor Green }
+    }
+}
+if (-not $ue4ss -and $Yes) {
+    $Todo.Add("UE4SS 没装上：用浏览器下载 https://github.com/KintaroModding/ue4ss/releases 里 phantombladezero_ue4ss_ 开头的 zip，再运行 -Step mod -UE4SSZip 那个zip的路径") | Out-Null
+} elseif (-not $ue4ss) {
+    Write-Host "手动装："
     Write-Host "  1. 浏览器会打开下载页，下载 phantombladezero_ue4ss_ 开头的最新 zip"
     Write-Host "  2. 解压，把里面的 dwmapi.dll 和整个 ue4ss 文件夹复制到：$exeDir"
     Write-Host "     （和 PBZ.exe 放在一起）"
@@ -229,30 +306,35 @@ if ($exeDir -and -not $ue4ss) {
     $ue4ss = (Test-Path (Join-Path $exeDir "dwmapi.dll")) -and (Test-Path (Join-Path $exeDir "ue4ss\Mods"))
     if (-not $ue4ss) { Write-Host "还是没找到 $exeDir\dwmapi.dll 和 ue4ss\Mods。先跳过 mod，装好后双击 install_mod.bat 就行。" -ForegroundColor Yellow }
 }
-if ($exeDir -and $ue4ss -and (Ask "把零伴 mod 装进游戏吗（复制 mod 和精细模型包，改 mods.txt 启用它）")) {
+if ($ue4ss -and (Ask "把零伴 mod 装进游戏吗（复制 mod 和精细模型包，改 mods.txt 启用它）")) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root "install_mod.ps1") -GameDir $GameDir
+    if ($LASTEXITCODE) { $Failed.Add("游戏内 mod 没装好，看上面 install_mod.ps1 的提示") | Out-Null }
+}
+}
 }
 
 # ================================================================== 3. Python + 陪伴程序
+if ((Doing "companion") -or (Doing "voice")) {
 Title "第 3 步：陪伴程序（Python 和依赖，约 2GB）"
 if (-not $py312) {
     if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "用 Windows 自带的 winget 装 Python 3.12 吗（约 30MB）")) {
         winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
         $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
     } else {
-        Write-Host "请手动装 Python 3.12：https://www.python.org/downloads/ （安装时勾选 Add python.exe to PATH），装完重新双击 install.bat。"
-        exit 1
+        $Todo.Add("手动装 Python 3.12：https://www.python.org/downloads/ （安装时勾选 Add python.exe to PATH），装完重新双击 install.bat") | Out-Null
+        Finish
     }
+}
 }
 if ($useMirror) { $env:PIP_INDEX_URL = "https://mirrors.cloud.tencent.com/pypi/simple/" }
 if ($useHfMirror) {
     $env:HF_ENDPOINT = "https://hf-mirror.com"
-    if (Ask "以后也一直用 hf-mirror.com 下载语音模型吗（写进你的用户环境变量 HF_ENDPOINT）") { setx HF_ENDPOINT https://hf-mirror.com | Out-Null }
+    if (-not $Yes -and (Ask "以后也一直用 hf-mirror.com 下载语音模型吗（写进你的用户环境变量 HF_ENDPOINT）")) { setx HF_ENDPOINT https://hf-mirror.com | Out-Null }
 }
 
 # ================================================================== 4. 大模型
 $want = $rec.model
-if ($rec.mode -eq "local") {
+if ($rec.mode -eq "local" -and (Doing "model")) {
     Title "第 4 步：本地大模型（$want）"
     if (-not $ollama) {
         if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "装 Ollama 吗（跑本地大模型的软件，约 1GB）")) {
@@ -263,14 +345,17 @@ if ($rec.mode -eq "local") {
     }
     if ($ollama -and ($models -notcontains $want) -and (Ask "下载大模型 $want 吗（2b 约 2GB、4b 约 3.4GB、9b 约 6.6GB）")) {
         & $ollama pull $want
+        if ($LASTEXITCODE) { $Failed.Add("大模型 $want 没下完：再运行一次 -Step model 会接着下。开着 Clash 这类代理时先关掉") | Out-Null }
     }
+    if (-not $ollama) { $Todo.Add("装 Ollama：https://ollama.com/download ，装完再运行 -Step model") | Out-Null }
 }
 
 # 把推荐的设置写进 config.local.toml（只写还没设过的，不动你自己改过的）
 $local = Join-Path $Companion "config.local.toml"
 $text = if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "# 本机设置，覆盖 config.toml。删掉这个文件 = 恢复默认。`r`n" }
 $changed = $false
-if ($text -notmatch "(?m)^\s*\[llm\]") {
+if (-not (Doing "model")) { }
+elseif ($text -notmatch "(?m)^\s*\[llm\]") {
     if ($rec.mode -eq "local" -and $want -ne "qwen3.5:4b") { $text += "`r`n[llm]`r`nmodel = `"$want`"`r`n"; $changed = $true }
     elseif ($rec.mode -eq "nogpu") { $text += "`r`n[llm]`r`n# 省显卡模式（安装时按体检结果设的）。想聊天：设置页 → 灵智 里接远程 AI 或改回 true`r`nenabled = false`r`n"; $changed = $true }
 } elseif ($rec.mode -eq "local") {
@@ -284,14 +369,27 @@ if ($changed) {
     Info "设置" "已写进 companion\config.local.toml"
 }
 
+if (Doing "companion") {
 Title "第 5 步：装陪伴程序的依赖并检查"
 $env:SPIRITPAL_MODEL = $(if ($want) { $want } else { "none" })
 $env:SPIRITPAL_NO_PAUSE = "1"
 & cmd /c "`"$(Join-Path $Companion 'setup.bat')`""
+if (-not (Test-Path $venv)) { $Failed.Add("陪伴程序的依赖没装好，看上面 setup.bat 的提示") | Out-Null }
+elseif ($LASTEXITCODE -eq 1) { $Failed.Add("有依赖没装上，看上面 pip 的报错；再运行一次 -Step companion 会接着装") | Out-Null }
+elseif ($LASTEXITCODE) { $Todo.Add("环境检查有没过的项，看上面 [✗] 那几行") | Out-Null }
+}
+if ((Doing "voice") -and (Test-Path $venv) -and (Ask "现在把语音识别和语音合成的模型下好吗（约 1.5GB，不下的话第一次启动时再下）")) {
+    Title "第 6 步：下载语音模型"
+    Push-Location $Companion
+    & $venv -m spiritpal --prepare
+    if ($LASTEXITCODE) { $Failed.Add("语音模型没下完：再运行一次 -Step voice 会接着下") | Out-Null }
+    Pop-Location
+} elseif ($Step -eq "voice") { $Failed.Add("还没装陪伴程序的依赖：先运行 -Step companion") | Out-Null }
 
+if ($Step -ne "all" -or $Failed.Count -or $Todo.Count) { Finish }
 Title "装好了"
 Write-Host "1. 启动游戏、读档（用「无边框窗口」模式）"
 Write-Host "2. 双击 companion\start.bat"
 Write-Host "3. 按住 Esc 下面那个 `` 键说话，松开她就回答"
-Write-Host "想换形象、声音、性格：双击 companion\settings.bat。出问题先看 install-report.txt 和 docs\使用说明.md 的「常见问题」。"
-if (-not $Yes) { Read-Host "按回车关闭" | Out-Null }
+Write-Host "想换形象、声音、性格：双击 companion\settings.bat。出问题看 docs\排错.md。"
+Finish
