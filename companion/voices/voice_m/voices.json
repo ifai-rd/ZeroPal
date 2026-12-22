@@ -1,0 +1,4 @@
+{"voices": [
+  {"id": "voice_m", "name": "男声（男声）", "gpt_weights": "voice_m-e10.ckpt", "sovits_weights": "voice_m_e10_s230.pth",
+   "ref_audio": "ref.wav", "ref_text": "是钱社长失踪前，白旗重工正在研发的第一台智能机械。", "ref_lang": "zh"}
+]}

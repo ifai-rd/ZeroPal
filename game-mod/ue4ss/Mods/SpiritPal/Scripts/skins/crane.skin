@@ -1,0 +1,19 @@
+# 纸鹤：一只会飞的折纸鹤
+# 翅膀、脖子、尾巴都是压扁的圆锥（看起来就是三角形的纸面）
+name 纸鹤
+color paper 0.97 0.95 0.90
+color body 0.97 0.95 0.90
+color wing 0.93 0.90 0.84
+color accent 0.86 0.16 0.18
+color dark 0.06 0.05 0.05
+
+part body cube body 0 0 0  0 45 0  0.11 0.11 0.045 squash
+part ridge cone paper 0 0 3.2  0 45 0  0.1 0.03 0.05
+part neck cone paper 0 0 2  -52 0 0  0.07 0.014 0.22 hinge
+part head cone paper 13.5 0 15.5  -125 0 0  0.05 0.016 0.08 hinge
+part crest sphere accent 13.5 0 16.6  0 0 0  0.032 0.026 0.028 lamp
+part eyeL sphere dark 15 -1.2 15  0 0 0  0.012 0.008 0.012
+part eyeR sphere dark 15 1.2 15  0 0 0  0.012 0.008 0.012
+part tail cone paper -2 0 2  52 0 0  0.07 0.014 0.22 hinge
+part wingL cone wing 0 -2 2  0 0 -72  0.16 0.012 0.26 wingL upper hinge
+part wingR cone wing 0 2 2  0 0 72  0.16 0.012 0.26 wingR upper hinge

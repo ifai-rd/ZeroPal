@@ -1,0 +1,241 @@
+# 零伴 ZeroPal · 桌面陪伴程序配置
+# 改完重启程序生效（设置页里改的会自动生效）。路径可以用正斜杠 /。
+
+[game]
+# 游戏根目录（里面有 platform/ 和 ProjectPBZ/ 的那个 PBZ 文件夹）。留空 = 自动在 Steam 库里找。
+game_dir = ""
+# 也可以直接指定 mod 的 runtime 目录（优先级最高），例如：
+# runtime_dir = "D:/SteamLibrary/steamapps/common/PBZ/platform/steam/ue4ss/Mods/SpiritPal/runtime"
+runtime_dir = ""
+
+[persona]
+# 角色文件夹名（personas/ 下）。自带三个：queen（奥瑞莉，默认）、naiwa（奶蛙）、maozhu（猫主子）。
+# 想换角色就复制一份改改，再把这里换成新文件夹名；设置页“角色”里点“新建角色”也行。
+name = "queen"
+
+[hotkeys]
+# 按住说话。可用：单个字符（如 "`"、"v"）或 pynput 键名（如 "caps_lock"、"f9"、"alt_r"），
+# 鼠标侧键写 "mouse_x1" / "mouse_x2"。
+push_to_talk = "`"
+# 只有这一个键（组合快捷键都去掉了）。让她闭嘴、看一眼屏幕、吐槽开关、字幕和声音开关，
+# 都在右键右下角头像 / 右键托盘图标的菜单里
+
+[open_mic]
+# 一直听：双击说话键打开，不用按着键直接说话；再双击关掉。按住说话照样能用
+double_tap = true
+# 多久没人说话自动关（秒）
+idle_off_seconds = 300
+# 你用音箱还是耳机：auto（默认，她说话时听麦克风里有没有她的声音，自动判断）/ speaker / headphones
+# 音箱：她说完多等一会再收音、门槛高一点，防止把她自己的声音当成你说的；耳机：说完马上就能接话
+output = "auto"
+# 停顿多久算一句说完（毫秒）
+end_ms = 900
+# 音量门槛：最低多大声才算在说话；会跟着环境噪音自动调高。开音箱玩、或者老被游戏声音误触发，就调大（比如 0.03）
+min_level = 0.012
+
+[quick]
+# 这些平时用右键头像 / 托盘菜单改，改完自动记在 config.local.toml
+# 右下角头像上方的字幕
+subtitles = true
+# 说话声音（关了也照样出字）
+voice = true
+# 语速：slow（慢）/ normal（正常）/ fast（快）
+speed = "normal"
+# 右下角头像显示
+avatar = true
+
+[stt]
+# 本地语音识别引擎：
+#   sensevoice（默认）：阿里 SenseVoice Small，中文短句识别快且准（10 秒语音约 70ms），还能听出你的语气，CPU 就够
+#   whisper：faster-whisper，备用
+engine = "sensevoice"
+# Whisper 模型：tiny / base / small / medium / large-v3-turbo
+whisper_model = "small"
+# cpu / cuda / npu。玩游戏时建议 cpu，把显卡留给游戏和大模型。
+# npu：英特尔 Core Ultra 处理器的 NPU 来听（不占 CPU、不占显卡），要先双击 npu.bat 准备模型；用不了自动退回 cpu
+device = "cpu"
+compute_type = "int8"
+language = "zh"
+# 麦克风设备名的一部分，留空 = 系统默认
+input_device = ""
+
+[llm]
+# false = 省显卡模式：完全不用大模型，事件来了念写好的台词（零延迟、不占显卡，但不能聊天）
+enabled = true
+# 本机：ollama（默认）或 openai（兼容 OpenAI 接口的本地服务：LM Studio、llama.cpp server、vLLM 等）
+# 英特尔 NPU（省显存模式）：npu = 大模型跑在 Core Ultra 处理器的 NPU 上，一点显存都不占（腾出约 4GB），
+#   代价是开口慢 5~10 秒、模型是 Qwen3 4B，答得不如本机稳，只建议显存不够时用。要先双击 npu.bat 准备模型；陪伴程序会自己拉起 NPU 服务（端口 npu_port）
+# 远程（不用跑本地模型、不占显卡，要联网、按用量付费）：
+#   deepseek  = DeepSeek 官方接口
+#   dashscope = 阿里云百炼（通义千问）
+#   custom    = 其他 OpenAI 兼容接口（硅基流动、OpenRouter、Kimi、智谱等，在 remote_base_url 填地址）
+# 用远程时，你说的话、游戏状态、“看一眼”的截图会发给对应服务商。设置页 → 灵智 里可以直接切换。
+provider = "ollama"
+base_url = "http://127.0.0.1:11434"
+# 本机 Ollama 没开时自动拉起（电脑重启后 Ollama 没自启也能用）。launch 留空 = 自动找默认安装位置
+auto_launch = true
+launch = ""
+# 模型在显存里留多久（Ollama）。留久了第一句不用等加载，但这段时间显卡一直被占着
+keep_alive = "30m"
+# 默认 qwen3.5:4b：和游戏（4K 下约占 5.7GB 显存）一起跑最稳。显存 16GB 以上或开了 DLSS 可换 qwen3.5:9b（人设效果更好）
+model = "qwen3.5:4b"
+# 上下文长度，越大越占显存。陪聊 8192 足够；显卡吃紧时可以改 4096 省一点
+num_ctx = 8192
+# 显存保护：问大模型前看一眼显卡还剩多少（MB）。低于 vram_image_min_mb 不带截图，低于 vram_min_mb 这句先不问。
+# 大模型抢不到显存会直接崩，还会把游戏一起带崩。填 0 关掉
+vram_image_min_mb = 1500
+vram_min_mb = 600
+temperature = 0.85
+# 对推理模型关闭思考，回答更快
+think = false
+# API Key：远程接口必填（也可以不写在这里，改设环境变量 DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / SPIRITPAL_API_KEY）
+api_key = ""
+# 远程接口的地址和模型，留空 = 用服务商的默认值（DeepSeek：deepseek-v4-flash；百炼：qwen-plus）
+remote_base_url = ""
+remote_model = ""
+max_history_turns = 12
+
+[tts]
+# kokoro（默认，CPU 跑，不抢显卡）/ piper / sapi（Windows 自带）/ gptsovits（推荐，声音最像真人，要另外安装，设置页“声音”里点“下载安装”）/ none
+engine = "kokoro"
+# 输出设备名的一部分，留空 = 系统默认
+output_device = ""
+volume = 1.0
+
+[tts.kokoro]
+repo_id = "hexgrad/Kokoro-82M-v1.1-zh"
+device = "cpu"
+
+[tts.piper]
+# 下载 Piper 中文模型（.onnx + .onnx.json）后填路径
+model_path = ""
+
+[tts.sapi]
+# 系统语音名字的一部分，例如 "Huihui"、"Xiaoxiao"
+voice = "Huihui"
+rate = 1
+
+[tts.gptsovits]
+# GPT-SoVITS api_v2 的地址。只用你有权使用的声音素材训练/参考。
+url = "http://127.0.0.1:9880/tts"
+ref_audio_path = ""
+prompt_text = ""
+prompt_lang = "zh"
+# 专门训练的角色权重（.ckpt / .pth 路径）。填了每次启动都切过去；留空 = 用服务当前加载的
+gpt_weights = ""
+sovits_weights = ""
+# GPT-SoVITS 装在哪个文件夹。留空 = 自动找（各个盘根目录、ZeroPal 旁边）。设置页“声音”里可以下载安装或选文件夹
+dir = ""
+# 用什么跑：cpu（默认，显卡留给游戏）/ cuda（开口更快，占 2~4GB 显存）
+device = "cpu"
+# 想用自己写的启动脚本就填这里（填了就不看上面的 dir），比如 'D:\GPT-SoVITS\start_api.bat'。一般留空
+launch = ""
+# 边合成边播：合成出第一小段就开始念（CPU 版开口快很多）。服务不支持流式就改 false
+streaming = true
+# v3/v4 声音的采样步数：越少开口越快、音质略粗。服务默认 32 步，CPU 上太慢。
+# 实测 CPU：8 步开口约 7～8 秒，4 步约 5～6 秒。v1/v2 声音不受影响
+sample_steps = 8
+# 这段时间（本机时间）不用 GPT-SoVITS，改用 Kokoro，显卡留给别的程序。留空 = 不限制
+quiet_hours = ""
+# 用自己的录音时切回的通用底模（GPT-SoVITS 自带的，填它在你电脑上的路径）。留空 = 不切换
+base_gpt_weights = ""
+base_sovits_weights = ""
+# 声音包（每个声音一对权重 + 参考录音）放这里，一个包一个文件夹，里面写 voices.json。
+# 每个角色在设置页“声音”里挑一个；选了声音包就不用上面的全局权重和自己的录音
+voices_dir = "my_voices/gsv"
+
+[guides]
+# 本地攻略库：把 .md / .txt 攻略放进 companion/guides/ 文件夹
+local_dir = "guides"
+# 联网搜攻略（只把搜索关键词发给搜索引擎，AI 仍在本地跑）。不想联网就设为 false。
+web_search = true
+web_results = 4
+# 搜索引擎（国内网络建议 bing；可写多个用逗号分隔，auto = 自动挑）
+search_backend = "bing,auto"
+# 搜索时自动加的前缀
+query_prefix = "影之刃零"
+# 语义搜索：小向量模型按“意思”找攻略（换个说法问也能找到）。要先双击 npu.bat 准备模型；有英特尔 NPU 就跑在 NPU 上，没有跑 CPU
+semantic = false
+
+[banter]
+# 主动吐槽/闲聊
+enabled = true
+# 什么时候主动开口：
+#   moments = 有事才说（默认）：看完一段剧情、Boss 出场 / 打赢、死了、拿到关键道具、打倒精英怪、第一次到新地方、
+#             血快空时才说，而且只说跟这件事有关的话；不定时找话题、不在发呆时搭话、不对每一刀都评论
+#   chatty  = 话多（原来的样子）：定时找话题、摔跤撞墙喝药都吐槽。导演模式下自动是这个
+mode = "moments"
+# 有事才说模式下，多久没人说话她才主动找一句（秒，打架时翻倍）。只聊眼前看得到的、今天真发生的事
+moments_quiet_seconds = 60
+# 空闲时先备好几句常用台词（被打、摔下去、撞墙、复活、喝药），到时候零延迟。会在你站着不动时偶尔用一下模型
+line_pool = true
+# 多久没说话就主动找个话题（秒，在游戏里才算）。0 = 不主动找话。导演模式下固定 15 秒
+quiet_seconds = 20
+# 导演模式（拍视频用）：话最多、间隔最短、所有提醒全开，每句话带时间记进“台词记录”文件夹
+director = false
+# 不开导演模式也想记台词，就打开这个
+line_log = false
+# 话痨程度 0~1。0 = 只在你说话时回答；1 = 一有事就叨叨
+chattiness = 1.0
+# 两次主动发言之间至少间隔（秒）
+min_gap_seconds = 12
+# 连续玩多久提醒一次起来活动（分钟），0 = 不提醒
+break_reminder_minutes = 120
+# 退出游戏时给一句今日小结（这次玩了多久、死几次、过了哪些 Boss）
+session_recap = true
+# 退出小结说完后自动存一张战报图（默认存到 图片\零伴战报），托盘菜单“生成战报图”也能手动生成
+report_card = true
+# 战报图存哪（留空 = 图片\零伴战报）
+report_dir = ""
+# 毒舌程度 0~1。0 = 温柔陪伴几乎不损人；1 = 嘴很毒（只损操作不损人）
+roast = 0.7
+# 血快空、该喝药、体力见底时，直接喊人设里写好的短句（不等 AI 想，零延迟）
+quick_urgent = true
+# 单独关掉某些事件（事件照常记账，只是不说）。设置页“提醒与吐槽”会帮你填，例如：
+# off = ["fell", "stuck", "wander"]   # 不想被吐槽摔跤、撞墙、迷路
+off = []
+# 在同一个 Boss 手里死到第 3、6、10 次时，自动查打法，递一句关键技巧
+auto_tips = true
+
+[overlay]
+# 桌面立绘悬浮窗（游戏用“无边框窗口”模式才能盖在游戏上面）
+enabled = true
+# 位置：right_bottom / left_bottom / right_top / left_top
+anchor = "right_bottom"
+# round = 角落里的小圆头像，说话时上面冒字幕（不挡画面）；full = 老的大立绘
+style = "round"
+# 头像直径（像素）。round 建议 70–120，full 建议 220
+size = 84
+# 不说话时头像的透明度（1 = 不透明）
+idle_opacity = 0.55
+margin_x = 24
+margin_y = 90
+opacity = 0.96
+
+[npu]
+# 英特尔 NPU 加速（Core Ultra 处理器才有）。开关在：[stt] device、[llm] provider、[guides] semantic，
+# 设置页 → 灵智 → “NPU 加速”里都能点。没有 NPU / 没准备模型时这些开关自动不起作用，照常用原来的方式。
+# 模型都放在 companion\models\npu\ 里
+# NPU 大模型从哪下载现成的 OpenVINO 模型（留空 = 从 Qwen/Qwen3-4B 自己转换成 NPU 推荐格式，要 16GB 以上内存、二三十分钟）
+llm_model = ""
+# 攻略语义搜索用的向量模型（留空 = OpenVINO/Qwen3-Embedding-0.6B-int8-ov）
+embed_model = ""
+
+[perf]
+# 语音识别/合成最多用几个 CPU 线程（0 = 不限）。限住它们，玩游戏时她说话不会让游戏顿一下
+cpu_threads = 4
+# 程序以“低于正常”优先级运行，CPU 紧张时游戏优先
+low_priority = true
+
+[vision]
+# “看一眼”：按 look 键，或者你说“你看/这是什么/屏幕上…”时，截一张图交给本地大模型看。图片不出你的电脑。
+enabled = true
+auto_on_words = true
+# 截图缩小到最长边多少像素再给模型（越小越快、越省显存）
+max_side = 1024
+# Boss 出场、Boss 掉到半血时自动看一眼，说一句预判（看一次图要占显卡几秒，显存紧就别开）
+auto_boss = false
+# 看剧情：过场动画里每 5 秒截一张图（只留最后两张），看完后让她看着画面说一句跟剧情有关的话。关掉就看完剧情不说
+story = true
+# 按说话键问她时，顺手截一张当前画面给她当参考（问“这是什么”“这个怎么打”时答得上来）。关掉就只听你说的话
+on_talk = true

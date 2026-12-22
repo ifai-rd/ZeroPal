@@ -1,0 +1,14 @@
+name: 想要新功能
+description: 想让她会做什么、想要什么形象或玩法
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什么
+      description: 在什么情况下、希望她怎么做。有参考视频或截图更好
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: 请不要提现有游戏、动漫角色的外观、名字和声音。

@@ -1,0 +1,26 @@
+# 小橘：背上长了一对小翅膀的圆脸橘猫（配“猫主子”角色）
+name 小橘
+color body 0.96 0.58 0.22
+color accent 1 0.95 0.86
+color hair 0.80 0.40 0.12
+color wing 0.75 0.90 1
+color dark 0.05 0.04 0.04
+color pink 1 0.62 0.68
+
+part head sphere body 1 0 6  0 0 0  0.19 0.2 0.17 squash
+part stripe sphere hair -1 0 13.5  0 0 0  0.09 0.05 0.03
+part earL cone body 0.5 -6 14  0 0 -22  0.06 0.06 0.08
+part earR cone body 0.5 6 14  0 0 22  0.06 0.06 0.08
+part innerL cone pink 1.8 -5.8 13.6  0 0 -22  0.035 0.03 0.05
+part innerR cone pink 1.8 5.8 13.6  0 0 22  0.035 0.03 0.05
+part muzzle sphere accent 8.4 0 3.6  0 0 0  0.06 0.1 0.06 squash
+part nose sphere pink 11.2 0 5  0 0 0  0.018 0.024 0.016
+part eyeL sphere dark 8.6 -3.6 7.6  0 0 0  0.022 0.03 0.04
+part eyeR sphere dark 8.6 3.6 7.6  0 0 0  0.022 0.03 0.04
+part body sphere body -2 0 -7  0 0 0  0.15 0.14 0.13 squash
+part belly sphere accent 2.5 0 -7.5  0 0 0  0.09 0.1 0.09 squash
+part pawL sphere accent 5 -3.5 -13  0 0 0  0.045 0.04 0.035
+part pawR sphere accent 5 3.5 -13  0 0 0  0.045 0.04 0.035
+part tail sphere hair -12 0 -3  0 -35 0  0.1 0.04 0.04 hinge
+part wingL sphere wing -6 -8 1  15 0 -60  0.1 0.014 0.14 wingL upper hinge
+part wingR sphere wing -6 8 1  15 0 60  0.1 0.014 0.14 wingR upper hinge

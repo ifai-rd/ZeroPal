@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <!-- 奶蛙：简笔立绘（黄色圆滚滚怪物蛙，头顶小螺旋桨）。可替换部件 id：eyes_open / eyes_closed / mouth_closed / mouth_open / mouth_smile -->
+  <rect x="194" y="40" width="12" height="50" fill="#6b5a2a"/>
+  <ellipse cx="200" cy="40" rx="80" ry="12" fill="#5fae4a"/>
+  <ellipse cx="200" cy="290" rx="150" ry="140" fill="#f7cf4a"/>
+  <ellipse cx="200" cy="350" rx="95" ry="70" fill="#fff2b8"/>
+  <circle cx="140" cy="150" r="52" fill="#f7cf4a"/>
+  <circle cx="260" cy="150" r="52" fill="#f7cf4a"/>
+  <g id="eyes_open"><circle cx="140" cy="150" r="32" fill="#fff"/><circle cx="260" cy="150" r="32" fill="#fff"/>
+    <circle cx="146" cy="156" r="16" fill="#2b2118"/><circle cx="254" cy="156" r="16" fill="#2b2118"/>
+    <circle cx="151" cy="150" r="5" fill="#fff"/><circle cx="259" cy="150" r="5" fill="#fff"/></g>
+  <g id="eyes_closed" style="display:none"><path d="M112 155 q28 -16 56 0 M232 155 q28 -16 56 0" stroke="#2b2118" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+  <ellipse cx="120" cy="235" rx="22" ry="12" fill="#ffab8f"/><ellipse cx="280" cy="235" rx="22" ry="12" fill="#ffab8f"/>
+  <g id="mouth_closed"><path d="M150 240 q50 30 100 0" stroke="#2b2118" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+  <g id="mouth_open" style="display:none"><path d="M150 238 q50 55 100 0 z" fill="#c9505d" stroke="#2b2118" stroke-width="6"/></g>
+  <g id="mouth_smile" style="display:none"><path d="M140 232 q60 50 120 0" stroke="#2b2118" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+  <ellipse cx="95" cy="410" rx="45" ry="20" fill="#e8b832"/><ellipse cx="305" cy="410" rx="45" ry="20" fill="#e8b832"/>
+</svg>

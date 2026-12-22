@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <!-- 女王：简笔立绘。可替换部件 id：eyes_open / eyes_closed / mouth_closed / mouth_open / mouth_smile -->
+  <!-- 双马尾（在身后） -->
+  <path d="M96 150 C30 170 18 270 40 350 C48 380 34 400 22 412 C66 412 88 384 84 344 C80 290 92 240 120 200 Z" fill="#f0c765"/>
+  <path d="M304 150 C370 170 382 270 360 350 C352 380 366 400 378 412 C334 412 312 384 316 344 C320 290 308 240 280 200 Z" fill="#f0c765"/>
+  <path d="M84 180 C48 220 44 290 58 350" stroke="#d9a63f" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M316 180 C352 220 356 290 342 350" stroke="#d9a63f" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- 后脑头发 -->
+  <path d="M92 190 C92 90 140 62 200 62 C260 62 308 90 308 190 C308 250 290 285 262 296 L138 296 C110 285 92 250 92 190 Z" fill="#e6b552"/>
+  <!-- 腿和鞋 -->
+  <rect x="166" y="404" width="22" height="46" rx="10" fill="#ffe6d6"/><rect x="212" y="404" width="22" height="46" rx="10" fill="#ffe6d6"/>
+  <ellipse cx="175" cy="454" rx="17" ry="11" fill="#3a3340"/><ellipse cx="225" cy="454" rx="17" ry="11" fill="#3a3340"/>
+  <!-- 手臂 -->
+  <path d="M150 318 C128 332 112 352 104 374" stroke="#ffe6d6" stroke-width="17" fill="none" stroke-linecap="round"/>
+  <path d="M250 318 C272 332 288 352 296 374" stroke="#ffe6d6" stroke-width="17" fill="none" stroke-linecap="round"/>
+  <!-- 裙子、束腰、上衣 -->
+  <path d="M168 352 L232 352 C248 372 268 396 276 416 C250 428 150 428 124 416 C132 396 152 372 168 352 Z" fill="#fbf6ea" stroke="#e2d8c2" stroke-width="3"/>
+  <path d="M158 300 L242 300 C246 320 238 338 234 346 L166 346 C162 338 154 320 158 300 Z" fill="#fdf9f0"/>
+  <ellipse cx="149" cy="314" rx="19" ry="15" fill="#fdf9f0" stroke="#e2d8c2" stroke-width="3"/><ellipse cx="251" cy="314" rx="19" ry="15" fill="#fdf9f0" stroke="#e2d8c2" stroke-width="3"/>
+  <path d="M166 332 L234 332 L232 356 L168 356 Z" fill="#3a3340"/>
+  <path d="M200 304 L172 292 L174 316 Z M200 304 L228 292 L226 316 Z" fill="#3a3340"/><circle cx="200" cy="304" r="7" fill="#4aa3ff" stroke="#c99a1a" stroke-width="2"/>
+  <!-- 脸 -->
+  <path d="M112 190 C112 130 150 104 200 104 C250 104 288 130 288 190 C288 246 246 284 200 284 C154 284 112 246 112 190 Z" fill="#fff0e4"/>
+  <ellipse cx="142" cy="236" rx="16" ry="9" fill="#ffb9b3" opacity="0.7"/><ellipse cx="258" cy="236" rx="16" ry="9" fill="#ffb9b3" opacity="0.7"/>
+  <!-- 眼睛、嘴 -->
+  <g id="eyes_open">
+    <ellipse cx="158" cy="206" rx="17" ry="22" fill="#6a45b8"/><ellipse cx="242" cy="206" rx="17" ry="22" fill="#6a45b8"/>
+    <ellipse cx="158" cy="202" rx="9" ry="12" fill="#2c1a55"/><ellipse cx="242" cy="202" rx="9" ry="12" fill="#2c1a55"/>
+    <circle cx="164" cy="196" r="6" fill="#fff"/><circle cx="248" cy="196" r="6" fill="#fff"/>
+    <path d="M136 190 Q156 176 180 190" stroke="#3b2436" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M220 190 Q244 176 264 190" stroke="#3b2436" stroke-width="7" fill="none" stroke-linecap="round"/>
+  </g>
+  <g id="eyes_closed" style="display:none">
+    <path d="M138 208 Q158 222 178 208" stroke="#3b2436" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M222 208 Q242 222 262 208" stroke="#3b2436" stroke-width="7" fill="none" stroke-linecap="round"/>
+  </g>
+  <g id="mouth_closed"><path d="M188 252 Q200 256 212 249" stroke="#a8505a" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+  <g id="mouth_open" style="display:none"><ellipse cx="200" cy="254" rx="12" ry="10" fill="#a83c4c"/><ellipse cx="200" cy="259" rx="7" ry="4" fill="#ff9aa0"/></g>
+  <g id="mouth_smile" style="display:none"><path d="M182 247 Q200 266 218 247" stroke="#a8505a" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+  <!-- 刘海、鬓发 -->
+  <path d="M106 212 C96 128 140 80 200 80 C260 80 304 128 294 212 C286 184 276 164 262 150 C264 168 260 180 254 188 C246 166 232 150 214 142 C212 160 204 174 192 184 C190 166 186 152 178 144 C162 152 150 168 146 188 C140 180 138 168 140 152 C124 166 112 186 106 212 Z" fill="#f7d47c"/>
+  <path d="M110 196 C102 236 106 262 118 286 C128 262 124 232 122 204 Z" fill="#f7d47c"/><path d="M290 196 C298 236 294 262 282 286 C272 262 276 232 278 204 Z" fill="#f7d47c"/>
+  <!-- 蝴蝶结 -->
+  <path d="M98 142 L66 118 L70 166 Z M98 142 L124 112 L128 158 Z" fill="#fdf9f0" stroke="#d9cfb8" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302 142 L334 118 L330 166 Z M302 142 L276 112 L272 158 Z" fill="#fdf9f0" stroke="#d9cfb8" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 小王冠 -->
+  <path d="M162 84 L152 44 L178 62 L200 30 L222 62 L248 44 L238 84 Q200 72 162 84 Z" fill="#ffd34d" stroke="#c99a1a" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="200" cy="58" r="7" fill="#4aa3ff"/><circle cx="152" cy="43" r="5" fill="#fff3c4"/><circle cx="248" cy="43" r="5" fill="#fff3c4"/><circle cx="200" cy="29" r="5" fill="#fff3c4"/>
+</svg>

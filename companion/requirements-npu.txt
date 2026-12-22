@@ -1,0 +1,9 @@
+# 英特尔 NPU 加速（可选）。只有 Core Ultra 处理器有 NPU；npu.bat 会自动装这些。
+# OpenVINO：英特尔官方的推理库，NPU 靠它跑。GenAI 里有语音识别、大模型、向量模型的现成管线
+openvino>=2026.5
+openvino-genai>=2026.5
+openvino-tokenizers>=2026.5
+# 把本机已有的 SenseVoice 转成 OpenVINO 格式（只在准备模型时用）
+optimum-intel[openvino]>=2.4
+nncf>=3.5
+huggingface_hub>=0.30

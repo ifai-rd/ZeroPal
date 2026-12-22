@@ -1,0 +1,28 @@
+# 必需
+numpy>=1.26
+httpx>=0.27
+sounddevice>=0.4.7
+# 语音识别：SenseVoice（默认）
+funasr>=1.2
+modelscope>=1.20
+torchaudio
+pynput>=1.7.7
+PySide6>=6.7
+# 形象：把 3D 模型转成游戏里的像素风形象；“看一眼”截图
+trimesh>=4.0
+scipy>=1.11
+pillow>=10
+mss>=9.0
+# 推荐：本地中文语音（会顺带装 PyTorch CPU 版，约 1GB）
+kokoro>=0.9.4
+# 2.16 起 Kokoro 起不来，会退回 Windows 自带语音
+torch<2.16
+misaki[zh]>=0.9.4
+soundfile>=0.12
+# 可选：Whisper 备用识别
+faster-whisper>=1.1.0
+# 可选：繁体转简体、联网搜攻略、网页正文提取、Windows 自带语音兜底
+opencc-python-reimplemented>=0.1.7
+ddgs>=9.0
+trafilatura>=1.12
+pyttsx3>=2.98

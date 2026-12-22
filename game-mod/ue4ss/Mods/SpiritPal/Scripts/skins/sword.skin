@@ -1,0 +1,22 @@
+# 小剑灵：一柄有了灵智的短剑，护手上睁着一双眼睛，剑穗随风摆
+name 小剑灵
+color body 0.84 0.88 0.93
+color accent 0.86 0.66 0.25
+color wing 0.80 0.12 0.14
+color dark 0.10 0.06 0.06
+color white 0.65 0.95 1
+
+part blade cube body 0 0 -9  0 0 0  0.012 0.04 0.38
+part edge cube white 0.7 0 -9  0 0 0  0.002 0.008 0.37 lamp
+part tip cone body 0 0 -31  0 0 180  0.012 0.04 0.06
+part guard cube accent 0 0 11  0 0 0  0.035 0.14 0.03 squash
+part guardL sphere accent 0 -7.5 11.5  0 0 0  0.04 0.035 0.045
+part guardR sphere accent 0 7.5 11.5  0 0 0  0.04 0.035 0.045
+part eyeL sphere white 1.9 -2.6 11.2  0 0 0  0.008 0.02 0.022
+part eyeR sphere white 1.9 2.6 11.2  0 0 0  0.008 0.02 0.022
+part grip cylinder dark 0 0 18  0 0 0  0.025 0.025 0.11
+part pommel sphere accent 0 0 24.5  0 0 0  0.04 0.04 0.04
+part cordL cylinder wing 0 0 25  0 0 160  0.008 0.008 0.12 wingL hinge
+part tasselL cone wing 0 1.6 13  0 0 160  0.035 0.035 0.09 wingL hinge
+part cordR cylinder wing 0 0 25  0 0 -160  0.008 0.008 0.12 wingR hinge
+part tasselR cone wing 0 -1.6 13  0 0 -160  0.035 0.035 0.09 wingR hinge

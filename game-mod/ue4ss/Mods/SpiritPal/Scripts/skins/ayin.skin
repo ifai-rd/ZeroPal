@@ -1,0 +1,26 @@
+# 阿萤：提着小灯笼的萤火小妖（简单模型里的默认形象）
+name 阿萤
+color body 1 0.86 0.55
+color wing 0.55 0.92 1
+color accent 0.85 0.22 0.28
+color hair 0.10 0.16 0.26
+color dark 0.03 0.03 0.05
+color white 1 0.97 0.8
+
+part head sphere body 0 0 6  0 0 0  0.17 0.17 0.165 squash
+part hair sphere hair -1.6 0 9.6  0 0 0  0.18 0.185 0.15 squash
+part pin sphere accent 2 7.6 13  0 0 0  0.05 0.05 0.06 lamp
+part dress cone accent 0 0 -9  0 0 0  0.15 0.15 0.17 squash
+part lamp sphere white 0 0 -19  0 0 0  0.075 0.075 0.075 lamp
+part eyeL sphere dark 7.4 -2.9 7.5  0 0 0  0.022 0.03 0.04
+part eyeR sphere dark 7.4 2.9 7.5  0 0 0  0.022 0.03 0.04
+part blushL sphere accent 6.6 -4.9 4.6  0 0 0  0.012 0.03 0.016
+part blushR sphere accent 6.6 4.9 4.6  0 0 0  0.012 0.03 0.016
+part antL cylinder dark -1 -3.5 19  0 0 -22  0.008 0.008 0.09
+part antR cylinder dark -1 3.5 19  0 0 22  0.008 0.008 0.09
+part tipL sphere wing -1 -5.3 23.4  0 0 0  0.03 0.03 0.03
+part tipR sphere wing -1 5.3 23.4  0 0 0  0.03 0.03 0.03
+part wingUL sphere wing -7 -10 4  0 0 30  0.012 0.17 0.11 wingL upper
+part wingUR sphere wing -7 10 4  0 0 -30  0.012 0.17 0.11 wingR upper
+part wingLL sphere wing -6 -7.5 -6  0 0 -25  0.01 0.11 0.07 wingL
+part wingLR sphere wing -6 7.5 -6  0 0 25  0.01 0.11 0.07 wingR

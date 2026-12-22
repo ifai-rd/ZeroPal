@@ -1,0 +1,64 @@
+name: release
+# 发版：在 Actions 页面手动运行（填版本号），或推送 vX.Y.Z 标签。
+# 会先跑全部测试，再打包玩家下载用的 zip，创建 GitHub Release。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号，例如 1.5.0（不带 v）"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 版本号
+        id: v
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          V="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版本号要写成 X.Y.Z"; exit 1; }
+          MOD=$(grep -oP 'local VERSION = "\K[^"]+' game-mod/ue4ss/Mods/SpiritPal/Scripts/main.lua)
+          echo "mod 版本 $MOD，发版版本 $V"
+          [ "$MOD" = "$V" ] || { echo "::error::main.lua 里的 VERSION ($MOD) 和发版版本 ($V) 不一致"; exit 1; }
+          grep -qxF "## $V" CHANGELOG.md || { echo "::error::CHANGELOG.md 里没有 ## $V 这一节"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: 测试
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 fonts-noto-cjk
+          pip install -r tests/requirements-ci.txt
+          python tests/run_all.py
+      - name: 打包
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          D=ZeroPal-v$V
+          mkdir -p dist/$D/tools
+          cp -r game-mod companion skills docs model-packs install.bat check_pc.bat install_mod.bat install_mod.ps1 \
+            README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md AGENTS.md dist/$D/
+          cp -r tools/install dist/$D/tools/
+          find dist/$D -name '__pycache__' -prune -exec rm -rf {} +
+          rm -f dist/$D/companion/config.local.toml
+          # .bat 必须是 CRLF，否则 Windows 下中文和换行会出错
+          find dist/$D -name '*.bat' -exec sed -i 's/\r$//; s/$/\r/' {} +
+          # 用 Python 打包：中文文件名会带 UTF-8 标记，Windows 解压不乱码（zip 命令不带）
+          (cd dist && python -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', '.', sys.argv[1])" "$D")
+          ls -la dist
+          # 发版说明 = CHANGELOG 里这一版的内容
+          awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > dist/notes.md
+          printf '\n---\n下载 %s.zip，解压到全英文路径（比如 D:\\ZeroPal），双击 install.bat 一键安装。也可以让你电脑上的 AI 助手按 skills/zeropal-setup 帮你装。\n' "$D" >> dist/notes.md
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: gh release create "v$V" "dist/ZeroPal-v$V.zip" --title "零伴 ZeroPal v$V" --notes-file dist/notes.md --target "$GITHUB_SHA"

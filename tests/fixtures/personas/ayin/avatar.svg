@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <!-- 阿萤：提灯萤火小妖，墨色短披风 + 萤光发饰。
+       可替换部件 id：eyes_open / eyes_closed / mouth_closed / mouth_open / mouth_smile -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff6c8" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ffd36b" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="55%" r="50%">
+      <stop offset="0" stop-color="#ffe39a" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffe39a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#bff4ff" stop-opacity="0.85"/>
+      <stop offset="0.6" stop-color="#7fd8ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#c9b8ff" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3550"/>
+      <stop offset="1" stop-color="#16324a"/>
+    </linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1b24"/>
+      <stop offset="1" stop-color="#2b1a22"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1e4"/>
+      <stop offset="1" stop-color="#ffe0cc"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.6" stop-color="#e69a2e"/>
+      <stop offset="1" stop-color="#7a3d12"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="200" cy="250" rx="190" ry="200" fill="url(#aura)"/>
+
+  <!-- 翅膀（萤火虫鞘翅 + 薄翼） -->
+  <g id="wings" opacity="0.95">
+    <path d="M160 250 C 60 150, 20 210, 40 270 C 60 320, 130 300, 165 275 Z" fill="url(#wing)" stroke="#9fe6ff" stroke-width="2"/>
+    <path d="M240 250 C 340 150, 380 210, 360 270 C 340 320, 270 300, 235 275 Z" fill="url(#wing)" stroke="#9fe6ff" stroke-width="2"/>
+    <path d="M165 285 C 90 300, 70 360, 110 375 C 140 385, 165 330, 172 300 Z" fill="url(#wing)" stroke="#9fe6ff" stroke-width="1.5" opacity="0.8"/>
+    <path d="M235 285 C 310 300, 330 360, 290 375 C 260 385, 235 330, 228 300 Z" fill="url(#wing)" stroke="#9fe6ff" stroke-width="1.5" opacity="0.8"/>
+    <path d="M70 250 C 100 245, 130 255, 160 262" stroke="#e6fbff" stroke-width="1.5" fill="none" opacity="0.7"/>
+    <path d="M330 250 C 300 245, 270 255, 240 262" stroke="#e6fbff" stroke-width="1.5" fill="none" opacity="0.7"/>
+  </g>
+
+  <!-- 尾灯（萤火） -->
+  <circle cx="200" cy="420" r="46" fill="url(#glow)"/>
+  <path d="M182 392 Q200 445 218 392 Z" fill="#ffd36b" stroke="#c97c1e" stroke-width="2"/>
+  <circle cx="200" cy="408" r="9" fill="#fff8d6"/>
+
+  <!-- 身体：墨色短披风 + 红色内衬 -->
+  <path d="M150 300 Q200 280 250 300 L 268 380 Q 200 405 132 380 Z" fill="url(#cloak)" stroke="#0d0d12" stroke-width="2.5"/>
+  <path d="M175 300 Q200 292 225 300 L 232 372 Q 200 382 168 372 Z" fill="#b8323f"/>
+  <path d="M188 304 L 200 330 L 212 304" fill="none" stroke="#f1d39a" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="200" cy="340" r="5" fill="#f1d39a"/>
+  <!-- 小手 -->
+  <ellipse cx="146" cy="335" rx="13" ry="11" fill="url(#skin)" stroke="#d9a58a" stroke-width="1.5"/>
+  <ellipse cx="254" cy="335" rx="13" ry="11" fill="url(#skin)" stroke="#d9a58a" stroke-width="1.5"/>
+
+  <!-- 头 -->
+  <g id="head">
+    <!-- 后发 -->
+    <path d="M105 190 C 100 110, 160 70, 200 70 C 240 70, 300 110, 295 190 C 300 240, 288 275, 276 292 L 262 280 L 250 296 L 236 282 L 164 282 L 150 296 L 138 280 L 124 292 C 112 275, 100 240, 105 190 Z" fill="url(#hair)"/>
+    <!-- 脸 -->
+    <ellipse cx="200" cy="205" rx="82" ry="80" fill="url(#skin)" stroke="#d9a58a" stroke-width="2"/>
+    <!-- 刘海 -->
+    <path d="M118 190 C 120 120, 170 98, 200 100 C 235 98, 285 125, 284 190 C 270 160, 255 150, 240 148 C 238 165, 228 172, 214 176 C 218 160, 212 150, 200 146 C 190 160, 175 170, 158 172 C 164 160, 160 152, 152 150 C 138 160, 126 175, 118 190 Z" fill="url(#hair)"/>
+    <path d="M150 120 C 175 108, 205 106, 232 114" stroke="#5f7fb0" stroke-width="4" fill="none" opacity="0.6" stroke-linecap="round"/>
+    <!-- 触角呆毛 + 萤光尖 -->
+    <path d="M182 92 C 168 60, 150 40, 128 34" stroke="#22314a" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M218 92 C 232 60, 250 40, 272 34" stroke="#22314a" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <circle cx="126" cy="33" r="22" fill="url(#glow)"/>
+    <circle cx="274" cy="33" r="22" fill="url(#glow)"/>
+    <circle cx="126" cy="33" r="7" fill="#fff4c2"/>
+    <circle cx="274" cy="33" r="7" fill="#fff4c2"/>
+    <!-- 灯笼发饰 -->
+    <g transform="translate(272 150) rotate(12)">
+      <circle cx="0" cy="8" r="26" fill="url(#glow)"/>
+      <rect x="-12" y="-6" width="24" height="5" rx="2" fill="#2b1a22"/>
+      <ellipse cx="0" cy="9" rx="13" ry="15" fill="#e8483f" stroke="#8c1f1f" stroke-width="2"/>
+      <path d="M0 -6 V24 M-7 -2 Q-12 9 -7 22 M7 -2 Q12 9 7 22" stroke="#ffb3a0" stroke-width="1.4" fill="none"/>
+      <rect x="-8" y="23" width="16" height="4" rx="2" fill="#2b1a22"/>
+      <path d="M0 27 V40" stroke="#e8483f" stroke-width="2"/>
+    </g>
+    <!-- 侧发 -->
+    <path d="M118 190 C 108 230, 116 265, 132 285 C 126 250, 128 220, 134 200 Z" fill="url(#hair)"/>
+    <path d="M282 190 C 292 230, 284 265, 268 285 C 274 250, 272 220, 266 200 Z" fill="url(#hair)"/>
+
+    <!-- 眼睛 -->
+    <g id="eyes_open">
+      <ellipse cx="166" cy="208" rx="17" ry="22" fill="#2a1a12"/>
+      <ellipse cx="166" cy="211" rx="14" ry="18" fill="url(#iris)"/>
+      <circle cx="160" cy="201" r="6" fill="#fff"/>
+      <circle cx="172" cy="218" r="2.5" fill="#fff" opacity="0.9"/>
+      <ellipse cx="234" cy="208" rx="17" ry="22" fill="#2a1a12"/>
+      <ellipse cx="234" cy="211" rx="14" ry="18" fill="url(#iris)"/>
+      <circle cx="228" cy="201" r="6" fill="#fff"/>
+      <circle cx="240" cy="218" r="2.5" fill="#fff" opacity="0.9"/>
+      <path d="M150 180 Q166 173 182 180" stroke="#2a1a12" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M218 180 Q234 173 250 180" stroke="#2a1a12" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g id="eyes_closed" style="display:none">
+      <path d="M148 210 Q166 222 184 210" stroke="#2a1a12" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M216 210 Q234 222 252 210" stroke="#2a1a12" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    </g>
+    <!-- 腮红 -->
+    <ellipse cx="146" cy="238" rx="14" ry="7" fill="#ff8c9a" opacity="0.45"/>
+    <ellipse cx="254" cy="238" rx="14" ry="7" fill="#ff8c9a" opacity="0.45"/>
+    <!-- 嘴 -->
+    <g id="mouth_closed">
+      <path d="M190 246 Q200 253 210 246" stroke="#8a3a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g id="mouth_smile" style="display:none">
+      <path d="M186 243 Q200 258 214 243 Q200 250 186 243 Z" fill="#c4473b" stroke="#8a3a2e" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M210 244 L216 238" stroke="#8a3a2e" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g id="mouth_open" style="display:none">
+      <path d="M187 242 Q200 240 213 242 Q212 262 200 264 Q188 262 187 242 Z" fill="#8a2f2a" stroke="#6b241f" stroke-width="2"/>
+      <ellipse cx="200" cy="257" rx="7" ry="4" fill="#ff8f8f"/>
+    </g>
+  </g>
+</svg>

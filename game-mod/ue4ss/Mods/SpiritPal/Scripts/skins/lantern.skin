@@ -1,0 +1,23 @@
+# 灯笼妖：一盏成了精的小红灯笼，头顶一簇火苗
+name 灯笼妖
+color body 0.86 0.14 0.12
+color accent 0.95 0.72 0.25
+color wing 0.98 0.86 0.55
+color dark 0.08 0.03 0.02
+color white 1 0.93 0.62
+color blush 1 0.55 0.45
+
+part lantern sphere body 0 0 0  0 0 0  0.27 0.27 0.30 squash
+part capTop cylinder accent 0 0 14.2  0 0 0  0.15 0.15 0.035
+part capBot cylinder accent 0 0 -14.2  0 0 0  0.15 0.15 0.035
+part ring cylinder dark 0 0 17  0 0 0  0.05 0.05 0.03
+part flame sphere white 0 0 21  0 0 0  0.06 0.06 0.085 lamp
+part eyeL sphere dark 12.6 -4 3  0 0 0  0.022 0.03 0.045
+part eyeR sphere dark 12.6 4 3  0 0 0  0.022 0.03 0.045
+part mouth sphere dark 13 0 -3  0 0 0  0.012 0.04 0.012
+part blushL sphere blush 11.6 -7.4 -1  0 0 0  0.012 0.032 0.018
+part blushR sphere blush 11.6 7.4 -1  0 0 0  0.012 0.032 0.018
+part rope cylinder accent 0 0 -16  0 0 180  0.012 0.012 0.07 hinge
+part tassel cone body 0 0 -21.5  0 0 180  0.05 0.05 0.1 hinge
+part wingL sphere wing -2 -12 4  0 0 -60  0.1 0.012 0.16 wingL hinge
+part wingR sphere wing -2 12 4  0 0 60  0.1 0.012 0.16 wingR hinge

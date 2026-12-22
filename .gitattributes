@@ -1,0 +1,8 @@
+# Windows 脚本检出时用 CRLF（直接下载 ZIP 也一样）；模型文件不做换行转换
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.pak binary
+*.utoc binary
+*.ucas binary
+*.glb binary
+*.blend binary

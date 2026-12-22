@@ -1,0 +1,4 @@
+{"voices": [
+  {"id": "voice_f", "name": "女声", "gpt_weights": "voice_f-e10.ckpt", "sovits_weights": "voice_f_e15_s840.pth",
+   "ref_audio": "ref-jidong.wav", "ref_text": "如此境地，还要处理将军交来的星核猎手，可不是大祸临头？", "ref_lang": "zh"}
+]}

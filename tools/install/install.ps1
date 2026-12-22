@@ -1,0 +1,297 @@
+﻿# 零伴 ZeroPal 一键安装：先给电脑做个体检，再一步一步装好（每一步都会先问你）。
+# 用法：双击仓库根目录的 install.bat；只想体检不装东西：双击 check_pc.bat
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 [-CheckOnly] [-GameDir "D:\...\PBZ"] [-Yes]
+# 体检结果会存到仓库根目录的 install-report.txt，求助时把它发给别人（里面没有密码、账号这类东西）。
+param([switch]$CheckOnly, [string]$GameDir = "", [switch]$Yes)
+$ErrorActionPreference = "Continue"
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+try { $Host.UI.RawUI.WindowTitle = $(if ($CheckOnly) { "零伴 ZeroPal 电脑体检" } else { "零伴 ZeroPal 一键安装" }) } catch {}
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$Companion = Join-Path $Root "companion"
+$Report = New-Object System.Collections.Generic.List[string]
+$Problems = New-Object System.Collections.Generic.List[string]
+
+function Pad($t, $w) {
+    # 中文在终端里占两格，按显示宽度补空格，中英文混排的行才对得齐
+    $n = 0
+    foreach ($ch in $t.ToCharArray()) { if ([int]$ch -gt 0x2E80) { $n += 2 } else { $n += 1 } }
+    return $t + (" " * [math]::Max(1, $w - $n))
+}
+function Line($mark, $k, $v, $color = "Gray") {
+    $s = "{0} {1}{2}" -f (Pad $mark 6), (Pad $k 18), $v
+    Write-Host $s -ForegroundColor $color
+    $Report.Add($s) | Out-Null
+}
+function Ok($k, $v) { Line "[好]" $k $v "Green" }
+function Warn($k, $v) { Line "[注意]" $k $v "Yellow" }
+function Bad($k, $v) { Line "[不行]" $k $v "Red"; $Problems.Add("$k：$v") | Out-Null }
+function Info($k, $v) { Line "    " $k $v }
+function Title($t) { Write-Host ""; Write-Host "==== $t ====" -ForegroundColor Cyan; $Report.Add("") | Out-Null; $Report.Add("==== $t ====") | Out-Null }
+function Ask($q) {
+    if ($Yes) { return $true }
+    while ($true) {
+        $a = Read-Host "$q （Y = 是，N = 跳过）"
+        if ($a -match '^[Yy是]') { return $true }
+        if ($a -match '^[Nn否]') { return $false }
+    }
+}
+function Test-Url($u) {
+    try {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 4 -Method Head -ErrorAction Stop | Out-Null
+        return [math]::Round($sw.Elapsed.TotalSeconds, 1)
+    } catch {
+        # 有的网站不让 HEAD，但能连上就算通
+        if ($_.Exception.Response) { return [math]::Round($sw.Elapsed.TotalSeconds, 1) }
+        return $null
+    }
+}
+
+function Get-OllamaModels {
+    # 不能用 ollama list：服务没开时它会拉起后台服务，服务占着输出管道，脚本就一直等下去
+    try {
+        $r = Invoke-RestMethod "http://127.0.0.1:11434/api/tags" -TimeoutSec 3 -ErrorAction Stop
+        return @($r.models | ForEach-Object { $_.name } | Where-Object { $_ })
+    } catch {}
+    $dir = $(if ($env:OLLAMA_MODELS) { $env:OLLAMA_MODELS } else { Join-Path $HOME ".ollama/models" })
+    $lib = Join-Path $dir "manifests/registry.ollama.ai/library"
+    return @(Get-ChildItem $lib -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $n = $_.Name; Get-ChildItem $_.FullName -File -ErrorAction SilentlyContinue | ForEach-Object { "${n}:$($_.Name)" } })
+}
+
+# ------------------------------------------------------------------ 找游戏
+function Find-Game {
+    $roots = @()
+    foreach ($k in @("HKCU:\Software\Valve\Steam", "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam")) {
+        try { $p = Get-ItemProperty $k -ErrorAction Stop; if ($p.SteamPath) { $roots += $p.SteamPath }; if ($p.InstallPath) { $roots += $p.InstallPath } } catch {}
+    }
+    $libs = @()
+    foreach ($r in $roots) {
+        $vdf = Join-Path $r "steamapps\libraryfolders.vdf"
+        if (Test-Path $vdf) { foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) { $libs += $m.Groups[1].Value.Replace('\\', '\') } }
+        $libs += $r
+    }
+    foreach ($l in ($libs | Select-Object -Unique)) {
+        foreach ($n in @("PBZ", "Phantom Blade Zero", "PhantomBladeZero")) {
+            $c = Join-Path $l "steamapps\common\$n"
+            if (Test-Path (Join-Path $c "ProjectPBZ")) { return $c }
+        }
+    }
+    return $null
+}
+
+# ------------------------------------------------------------------ 按显卡挑大模型（和 skills/zeropal-setup/SKILL.md 第 1 节的表一致）
+# 返回 @{ mode = "local"/"nogpu"; model = "..."; why = "..." }
+function Get-Recommendation($vramMb, $isNvidia, $ramGb, $threads) {
+    if ($isNvidia -and $vramMb -ge 15000) { return @{ mode = "local"; model = "qwen3.5:9b"; why = "显存 16GB 级别，和游戏一起跑也够，用效果最好的 9b" } }
+    if ($isNvidia -and $vramMb -ge 11000) { return @{ mode = "local"; model = "qwen3.5:4b"; why = "显存 12GB 级别，游戏约 5.7GB + 4b 约 3.8GB，有余量（默认配置）" } }
+    if ($isNvidia -and $vramMb -ge 7500) { return @{ mode = "local"; model = "qwen3.5:4b"; why = "显存 8GB 级别，能跑 4b，游戏里建议开 DLSS「平衡」省显存" } }
+    if ($isNvidia -and $vramMb -ge 5500) { return @{ mode = "local"; model = "qwen3.5:2b"; why = "显存 6GB 级别，只能放下 2b（还没实测过，聊天效果可能一般）。也可以用省显卡模式或远程 AI" } }
+    if ($ramGb -ge 16 -and $threads -ge 12) { return @{ mode = "local"; model = "qwen3.5:2b"; why = "没有能用的 N 卡，2b 用 CPU 跑（会慢几秒）。更省事：省显卡模式（不能聊天）或远程 AI（按用量付费）" } }
+    return @{ mode = "nogpu"; model = ""; why = "显卡和 CPU 都不太够跑本地大模型。推荐「省显卡模式」：事件来了念写好的台词，零延迟、不占显卡，但不能聊天；想聊天就在设置页 → 灵智 里接远程 AI" }
+}
+
+# ================================================================== 1. 体检
+Title "第 1 步：电脑体检（只看不改）"
+$os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+$build = [int]($os.BuildNumber)
+if ($build -ge 19041 -and [Environment]::Is64BitOperatingSystem) { Ok "系统" ("{0}（{1}）" -f $os.Caption, $build) }
+elseif ($build -gt 0) { Bad "系统" ("{0}（{1}）：需要 64 位 Windows 10 2004 以上或 Windows 11" -f $os.Caption, $build) }
+
+$ramGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+if ($ramGb -ge 16) { Ok "内存" "$ramGb GB" }
+elseif ($ramGb -ge 12) { Warn "内存" "$ramGb GB：能用，开着游戏再跑语音会有点紧，别同时开太多浏览器标签" }
+else { Bad "内存" "$ramGb GB：太少了，游戏本身就要 16GB" }
+
+$cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+$threads = [int]$cpu.NumberOfLogicalProcessors
+if ($threads -ge 8) { Ok "CPU" ("{0}（{1} 线程）" -f $cpu.Name.Trim(), $threads) }
+else { Warn "CPU" ("{0}（{1} 线程）：语音识别和合成在 CPU 上跑，她开口会慢一点" -f $cpu.Name.Trim(), $threads) }
+
+$vram = 0; $isNvidia = $false; $gpuName = ""
+$smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+if ($smi) {
+    $g = (& nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader,nounits 2>$null | Select-Object -First 1) -split ",\s*"
+    if ($g.Count -ge 2) { $isNvidia = $true; $gpuName = $g[0]; $vram = [int]$g[1] }
+}
+if (-not $isNvidia) {
+    $vc = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Sort-Object AdapterRAM -Descending | Select-Object -First 1
+    $gpuName = $vc.Name
+}
+if ($isNvidia -and $vram -ge 7500) { Ok "显卡" ("{0}，显存 {1} GB" -f $gpuName, [math]::Round($vram / 1024, 1)) }
+elseif ($isNvidia) { Warn "显卡" ("{0}，显存 {1} GB：偏小，见下面的推荐" -f $gpuName, [math]::Round($vram / 1024, 1)) }
+else { Warn "显卡" ("{0}：不是 N 卡或没装 N 卡驱动，本地大模型只能用 CPU 跑" -f $gpuName) }
+
+$drive = (Get-Item $Root).PSDrive
+$freeGb = [math]::Round($drive.Free / 1GB, 1)
+if ($freeGb -ge 12) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 10GB）" -f $drive.Name, $freeGb) }
+else { Bad "硬盘" ("{0}: 盘只剩 {1} GB，要用约 10GB（大模型约 3～6GB、语音模型约 1.5GB、Python 依赖约 2GB）" -f $drive.Name, $freeGb) }
+$sysFree = [math]::Round((Get-PSDrive C -ErrorAction SilentlyContinue).Free / 1GB, 1)
+if ($drive.Name -ne "C" -and $sysFree -lt 8) { Warn "C 盘" "只剩 $sysFree GB：大模型和语音模型默认下载到 C 盘的用户文件夹" }
+
+$mics = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.PNPClass -eq "AudioEndpoint" -and $_.Name -match "麦克风|Microphone|Mic" -and $_.Status -eq "OK" })
+if ($mics.Count) { Ok "麦克风" ($mics[0].Name) } else { Warn "麦克风" "没找到。没有麦克风也能玩，只是不能和她说话（她照样会吐槽）" }
+
+if (Test-Path (Join-Path $Root ".git")) { Info "仓库" $Root }
+if ($Root -match "[^\x00-\x7F]") { Warn "路径" "放仓库的文件夹路径里有中文，个别语音库可能读不了。最好放到 D:\ZeroPal 这种全英文路径" }
+
+# ---- 网络：决定从哪下载
+Title "网络（决定从哪里下载）"
+$net = [ordered]@{}
+foreach ($kv in @(@("PyPI 官方", "https://pypi.org/simple/pip/"), @("腾讯云 PyPI 镜像", "https://mirrors.cloud.tencent.com/pypi/simple/pip/"),
+                 @("Ollama 模型仓库", "https://registry.ollama.ai/v2/"), @("GitHub", "https://github.com"),
+                 @("HuggingFace", "https://huggingface.co"), @("HF 国内镜像", "https://hf-mirror.com"), @("ModelScope", "https://www.modelscope.cn"))) {
+    $t = Test-Url $kv[1]
+    $net[$kv[0]] = $t
+    if ($null -ne $t) { Ok $kv[0] "$t 秒" } else { Warn $kv[0] "连不上" }
+}
+$useMirror = ($null -eq $net["PyPI 官方"] -or $net["PyPI 官方"] -gt 3) -and ($null -ne $net["腾讯云 PyPI 镜像"])
+$useHfMirror = ($null -eq $net["HuggingFace"]) -and ($null -ne $net["HF 国内镜像"])
+if ($useMirror) { Info "下载源" "Python 依赖用腾讯云镜像（比官方快）" }
+if ($useHfMirror) { Info "语音模型" "HuggingFace 连不上，Kokoro 语音模型改从 hf-mirror.com 下载" }
+if ($null -eq $net["GitHub"]) { Warn "GitHub" "连不上：UE4SS 要从 GitHub 下载，可以让朋友帮忙下好 zip 发给你" }
+
+# ---- 游戏
+Title "游戏"
+if (-not $GameDir) { $GameDir = Find-Game }
+$exeDir = $null
+if ($GameDir -and (Test-Path (Join-Path $GameDir "ProjectPBZ"))) {
+    Ok "游戏目录" $GameDir
+    foreach ($p in @("platform\steam", "platform\wegame")) { if (Test-Path (Join-Path $GameDir "$p\PBZ.exe")) { $exeDir = Join-Path $GameDir $p; break } }
+} else {
+    Bad "游戏目录" "没找到《影之刃零》。装在别处的话这样运行：install.bat ""D:\SteamLibrary\steamapps\common\PBZ"""
+}
+$ue4ss = $false
+if ($exeDir) {
+    $ue4ss = (Test-Path (Join-Path $exeDir "dwmapi.dll")) -and (Test-Path (Join-Path $exeDir "ue4ss\Mods"))
+    if ($ue4ss) { Ok "UE4SS" "已装（mod 加载器）" } else { Warn "UE4SS" "还没装（mod 加载器，下一步会带你装）" }
+    $modDir = Join-Path $exeDir "ue4ss\Mods\SpiritPal"
+    $verOf = { param($f) if (Test-Path $f) { $m = Select-String -Path $f -Pattern 'VERSION = "([^"]+)"' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value } } }
+    $here = & $verOf (Join-Path $Root "game-mod\ue4ss\Mods\SpiritPal\Scripts\main.lua")
+    $inGame = & $verOf (Join-Path $modDir "Scripts\main.lua")
+    $modsTxt = Join-Path $exeDir "ue4ss\Mods\mods.txt"
+    $enabled = (Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw -Encoding UTF8) -match "(?m)^\s*SpiritPal\s*:\s*1")
+    if (-not (Test-Path $modDir)) { Info "零伴 mod" "还没装" }
+    elseif (-not $enabled) { Warn "零伴 mod" "装了 v$inGame，但 mods.txt 里没启用（下一步装 mod 时会顺手启用）" }
+    elseif ($here -and $inGame -and $here -ne $inGame) { Warn "零伴 mod" "游戏里是 v$inGame，这个文件夹里是 v$here（下一步装 mod 会更新）" }
+    else { Ok "零伴 mod" "已装 v$inGame，已启用" }
+}
+
+# ---- 软件
+Title "软件"
+$py = Get-Command py -ErrorAction SilentlyContinue
+$py312 = $false
+if ($py) { $py312 = [bool](& py -0p 2>$null | Select-String -Pattern "3\.1[12]") }
+if ($py312) { Ok "Python" "已有 3.11/3.12" } else { Info "Python" "还没有 3.12（会帮你装，约 30MB）" }
+$venv = Join-Path $Companion ".venv\Scripts\python.exe"
+if (Test-Path $venv) { Ok "陪伴程序" "这个文件夹的依赖已装（companion\.venv）" } else { Info "陪伴程序" "这个文件夹里还没装依赖（约 2GB；别的文件夹装过的不算，每个文件夹各用各的）" }
+$ollama = Get-Command ollama -ErrorAction SilentlyContinue
+if (-not $ollama) { $c = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"; if (Test-Path $c) { $ollama = Get-Item $c } }
+$models = @()
+if ($ollama) {
+    $models = @(Get-OllamaModels)
+    Ok "Ollama" ("已装，已下载的模型：{0}" -f ($(if ($models) { $models -join ", " } else { "无" })))
+} else { Info "Ollama" "还没装（跑本地大模型用，约 1GB）" }
+
+# ---- 推荐
+Title "推荐的玩法"
+$rec = Get-Recommendation $vram $isNvidia $ramGb $threads
+if ($rec.mode -eq "local") { Ok "大模型" ("{0}：{1}" -f $rec.model, $rec.why) } else { Warn "大模型" $rec.why }
+Info "语音" "语音识别（SenseVoice）和语音合成（Kokoro）都在 CPU 上跑，不占显卡"
+Info "游戏设置" "游戏用「无边框窗口」，桌面立绘才能盖在游戏上面"
+
+$reportPath = Join-Path $Root "install-report.txt"
+$head = "零伴体检报告 " + (Get-Date -Format "yyyy-MM-dd HH:mm") + "（发给别人求助时用，里面没有账号密码）"
+[System.IO.File]::WriteAllLines($reportPath, [string[]](@($head) + $Report), (New-Object System.Text.UTF8Encoding($true)))
+Write-Host ""
+Write-Host "体检报告已存到 $reportPath" -ForegroundColor Cyan
+if ($Problems.Count) {
+    Write-Host "有几项不满足，装了也可能跑不起来：" -ForegroundColor Red
+    $Problems | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+}
+if ($CheckOnly) { exit 0 }
+if ($Problems.Count -and -not (Ask "还要继续安装吗")) { exit 1 }
+
+# ================================================================== 2. UE4SS + 游戏内 mod
+Title "第 2 步：游戏内 mod"
+if (Get-Process PBZ -ErrorAction SilentlyContinue) {
+    Write-Host "游戏正在运行。请先退出游戏，再按回车继续。" -ForegroundColor Yellow
+    Read-Host | Out-Null
+}
+if ($exeDir -and -not $ue4ss) {
+    Write-Host "要先装 UE4SS（游戏的 mod 加载器，别人做的开源工具）："
+    Write-Host "  1. 浏览器会打开下载页，下载 phantombladezero_ue4ss_ 开头的最新 zip"
+    Write-Host "  2. 解压，把里面的 dwmapi.dll 和整个 ue4ss 文件夹复制到：$exeDir"
+    Write-Host "     （和 PBZ.exe 放在一起）"
+    if (Ask "现在打开下载页吗") { Start-Process "https://github.com/KintaroModding/ue4ss/releases" ; Start-Process explorer.exe $exeDir }
+    Read-Host "复制好了按回车" | Out-Null
+    $ue4ss = (Test-Path (Join-Path $exeDir "dwmapi.dll")) -and (Test-Path (Join-Path $exeDir "ue4ss\Mods"))
+    if (-not $ue4ss) { Write-Host "还是没找到 $exeDir\dwmapi.dll 和 ue4ss\Mods。先跳过 mod，装好后双击 install_mod.bat 就行。" -ForegroundColor Yellow }
+}
+if ($exeDir -and $ue4ss -and (Ask "把零伴 mod 装进游戏吗（复制 mod 和精细模型包，改 mods.txt 启用它）")) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root "install_mod.ps1") -GameDir $GameDir
+}
+
+# ================================================================== 3. Python + 陪伴程序
+Title "第 3 步：陪伴程序（Python 和依赖，约 2GB）"
+if (-not $py312) {
+    if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "用 Windows 自带的 winget 装 Python 3.12 吗（约 30MB）")) {
+        winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+    } else {
+        Write-Host "请手动装 Python 3.12：https://www.python.org/downloads/ （安装时勾选 Add python.exe to PATH），装完重新双击 install.bat。"
+        exit 1
+    }
+}
+if ($useMirror) { $env:PIP_INDEX_URL = "https://mirrors.cloud.tencent.com/pypi/simple/" }
+if ($useHfMirror) {
+    $env:HF_ENDPOINT = "https://hf-mirror.com"
+    if (Ask "以后也一直用 hf-mirror.com 下载语音模型吗（写进你的用户环境变量 HF_ENDPOINT）") { setx HF_ENDPOINT https://hf-mirror.com | Out-Null }
+}
+
+# ================================================================== 4. 大模型
+$want = $rec.model
+if ($rec.mode -eq "local") {
+    Title "第 4 步：本地大模型（$want）"
+    if (-not $ollama) {
+        if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "装 Ollama 吗（跑本地大模型的软件，约 1GB）")) {
+            winget install -e --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
+            $c = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+            if (Test-Path $c) { $ollama = Get-Item $c }
+        }
+    }
+    if ($ollama -and ($models -notcontains $want) -and (Ask "下载大模型 $want 吗（2b 约 2GB、4b 约 3.4GB、9b 约 6.6GB）")) {
+        & $ollama pull $want
+    }
+}
+
+# 把推荐的设置写进 config.local.toml（只写还没设过的，不动你自己改过的）
+$local = Join-Path $Companion "config.local.toml"
+$text = if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "# 本机设置，覆盖 config.toml。删掉这个文件 = 恢复默认。`r`n" }
+$changed = $false
+if ($text -notmatch "(?m)^\s*\[llm\]") {
+    if ($rec.mode -eq "local" -and $want -ne "qwen3.5:4b") { $text += "`r`n[llm]`r`nmodel = `"$want`"`r`n"; $changed = $true }
+    elseif ($rec.mode -eq "nogpu") { $text += "`r`n[llm]`r`n# 省显卡模式（安装时按体检结果设的）。想聊天：设置页 → 灵智 里接远程 AI 或改回 true`r`nenabled = false`r`n"; $changed = $true }
+} elseif ($rec.mode -eq "local") {
+    Info "大模型" "config.local.toml 里已经有 [llm]，没动它。要换模型在设置页 → 灵智 里改"
+}
+if ($GameDir -and -not (Find-Game) -and $text -notmatch "(?m)^\s*game_dir\s*=") {
+    $text += "`r`n[game]`r`ngame_dir = `"$($GameDir.Replace('\', '/'))`"`r`n"; $changed = $true
+}
+if ($changed) {
+    [System.IO.File]::WriteAllText($local, $text, (New-Object System.Text.UTF8Encoding($false)))
+    Info "设置" "已写进 companion\config.local.toml"
+}
+
+Title "第 5 步：装陪伴程序的依赖并检查"
+$env:SPIRITPAL_MODEL = $(if ($want) { $want } else { "none" })
+$env:SPIRITPAL_NO_PAUSE = "1"
+& cmd /c "`"$(Join-Path $Companion 'setup.bat')`""
+
+Title "装好了"
+Write-Host "1. 启动游戏、读档（用「无边框窗口」模式）"
+Write-Host "2. 双击 companion\start.bat"
+Write-Host "3. 按住 Esc 下面那个 `` 键说话，松开她就回答"
+Write-Host "想换形象、声音、性格：双击 companion\settings.bat。出问题先看 install-report.txt 和 docs\使用说明.md 的「常见问题」。"
+if (-not $Yes) { Read-Host "按回车关闭" | Out-Null }

@@ -1,0 +1,6 @@
+httpx
+lupa
+numpy
+pillow
+scipy
+trimesh

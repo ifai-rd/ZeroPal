@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="400" height="480">
+  <!-- 猫主子：示范角色立绘（简笔）。可替换部件 id：eyes_open / eyes_closed / mouth_closed / mouth_open / mouth_smile -->
+  <ellipse cx="200" cy="330" rx="120" ry="110" fill="#f29a45"/>
+  <ellipse cx="200" cy="360" rx="70" ry="70" fill="#ffe3c2"/>
+  <polygon points="95,140 120,40 175,110" fill="#f29a45"/>
+  <polygon points="305,140 280,40 225,110" fill="#f29a45"/>
+  <polygon points="110,125 125,70 158,112" fill="#ffb3b8"/>
+  <polygon points="290,125 275,70 242,112" fill="#ffb3b8"/>
+  <ellipse cx="200" cy="190" rx="120" ry="100" fill="#f29a45"/>
+  <path d="M150 110 q10 25 0 45 M200 100 q10 25 0 45 M250 110 q10 25 0 45" stroke="#d2742a" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <g id="eyes_open"><ellipse cx="155" cy="195" rx="16" ry="20" fill="#2b2118"/><ellipse cx="245" cy="195" rx="16" ry="20" fill="#2b2118"/>
+    <circle cx="160" cy="188" r="5" fill="#fff"/><circle cx="250" cy="188" r="5" fill="#fff"/></g>
+  <g id="eyes_closed" style="display:none"><path d="M138 198 q17 -12 34 0 M228 198 q17 -12 34 0" stroke="#2b2118" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+  <ellipse cx="200" cy="222" rx="10" ry="7" fill="#ff8f9a"/>
+  <g id="mouth_closed"><path d="M180 235 q10 10 20 0 q10 10 20 0" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+  <g id="mouth_open" style="display:none"><path d="M180 235 q10 10 20 0 q10 10 20 0" stroke="#2b2118" stroke-width="5" fill="none"/><ellipse cx="200" cy="250" rx="12" ry="10" fill="#c9505d"/></g>
+  <g id="mouth_smile" style="display:none"><path d="M178 236 q22 22 44 0" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+  <path d="M110 215 h-60 M110 230 h-55 M290 215 h60 M290 230 h55" stroke="#2b2118" stroke-width="3" stroke-linecap="round"/>
+  <path d="M315 380 q80 -20 60 -110" stroke="#f29a45" stroke-width="28" fill="none" stroke-linecap="round"/>
+</svg>
