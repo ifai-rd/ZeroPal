@@ -1,0 +1,44 @@
+"""install.ps1 -Yes 下大模型：进度一行行打出来，出错说得清。用假的 Ollama 服务跑真的 PowerShell 函数（没有 pwsh 就跳过）。"""
+import json
+import shutil
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+PS1 = Path(__file__).resolve().parents[1] / "tools/install/install.ps1"
+
+
+class Fake(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b'{"models":[]}')
+
+    def do_POST(self):
+        name = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["model"]
+        self.send_response(200); self.end_headers()
+        rows = [{"status": "pulling", "total": 3_000_000_000, "completed": i * 30_000_000} for i in range(1, 101)] + [{"status": "success"}]
+        for r in ([{"error": "file does not exist"}] if name == "bad" else rows):
+            self.wfile.write((json.dumps(r) + "\n").encode())
+
+    def log_message(self, *a):
+        pass
+
+
+def run(name, port):
+    cmd = ("$ast=[System.Management.Automation.Language.Parser]::ParseFile('%s',[ref]$null,[ref]$null);"
+           "$fn=$ast.FindAll({$args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Get-Model'},$true)[0];"
+           ". ([scriptblock]::Create($fn.Extent.Text)); $e = Get-Model 'none' '%s' 'http://127.0.0.1:%d'; \"ERR=[$e]\"") % (PS1, name, port)
+    return subprocess.run([shutil.which("pwsh"), "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=60).stdout
+
+
+if __name__ == "__main__":
+    if not shutil.which("pwsh"):
+        print("没有 pwsh，跳过")
+    else:
+        srv = HTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        out = run("good", srv.server_port)
+        assert "ERR=[]" in out and "51%" in out and "下载好了" in out, out
+        assert out.count("%") <= 22, "进度别刷屏"
+        assert "ERR=[file does not exist]" in run("bad", srv.server_port)
+        print("ok")

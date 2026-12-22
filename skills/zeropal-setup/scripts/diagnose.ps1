@@ -145,7 +145,7 @@ if ($ol) {
     Say "Ollama" "没装"
     if ($needOllama) { $fix.model = $true }
 }
-$cLog = Tail (Join-Path $Root "companion\spiritpal.log") 400 | Where-Object { $_ -match "ERROR|WARNING|失败|错误|Traceback" } | Select-Object -Last 8
+$cLog = Tail (Join-Path $Root "companion\spiritpal.log") 400 | Where-Object { $_ -match "ERROR|WARNING|失败|错误|Traceback" -and $_ -notmatch "trust_remote_code" } | Select-Object -Last 8
 if ($cLog) { Write-Host "陪伴程序最近的报错："; $cLog | ForEach-Object { Write-Host "  $_" } }
 
 Write-Host "`n== 建议的大模型 =="

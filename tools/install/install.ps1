@@ -116,6 +116,36 @@ function Get-Recommendation($vramMb, $isNvidia, $ramGb, $threads) {
     return @{ mode = "nogpu"; model = ""; why = "显卡和 CPU 都不太够跑本地大模型。推荐「省显卡模式」：事件来了念写好的台词，零延迟、不占显卡，但不能聊天；想聊天就在设置页 → 灵智 里接远程 AI" }
 }
 
+# ------------------------------------------------------------------ -Yes 时下大模型：走 Ollama 的接口，每 5% 打一行进度（ollama pull 的进度条记不进日志）
+function Get-Model($exe, $name, $base = "http://127.0.0.1:11434") {
+    $up = { try { Invoke-RestMethod "$base/api/tags" -TimeoutSec 3 -ErrorAction Stop | Out-Null; $true } catch { $false } }
+    if (-not (& $up)) {
+        Start-Process $exe -ArgumentList "serve" -WindowStyle Hidden
+        foreach ($i in 1..15) { Start-Sleep 2; if (& $up) { break } }
+        if (-not (& $up)) { return "Ollama 服务没启动起来" }
+    }
+    try {
+        $req = [Net.HttpWebRequest]::Create("$base/api/pull")
+        $req.Method = "POST"; $req.ContentType = "application/json"; $req.Proxy = $null
+        $req.Timeout = 60000; $req.ReadWriteTimeout = 300000
+        $body = [Text.Encoding]::UTF8.GetBytes((@{ model = $name } | ConvertTo-Json -Compress))
+        $s = $req.GetRequestStream(); $s.Write($body, 0, $body.Length); $s.Close()
+        $rd = New-Object IO.StreamReader($req.GetResponse().GetResponseStream())
+        $last = -5
+        while ($null -ne ($row = $rd.ReadLine())) {
+            if (-not $row.Trim()) { continue }
+            $d = $row | ConvertFrom-Json
+            if ($d.error) { return "$($d.error)" }
+            if ($d.status -eq "success") { Write-Host "大模型 $name 下载好了" -ForegroundColor Green; return "" }
+            if ($d.total -gt 1e8 -and $d.completed) {
+                $pct = [int][math]::Floor(100 * $d.completed / $d.total)
+                if ($pct -ge $last + 5) { $last = $pct; Write-Host ("下载 {0}：{1}%（{2:N1} / {3:N1} GB）" -f $name, $pct, ($d.completed / 1e9), ($d.total / 1e9)) }
+            }
+        }
+        return "下载中断了"
+    } catch { return "$($_.Exception.Message)" }
+}
+
 # ------------------------------------------------------------------ 自动装 UE4SS：从它的官方 Release 下载、核对校验码、解压到 PBZ.exe 旁边
 function Install-UE4SS($exeDir, $zip) {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("zeropal-ue4ss-" + [guid]::NewGuid().ToString("N"))
@@ -147,7 +177,7 @@ function Install-UE4SS($exeDir, $zip) {
 }
 
 # ================================================================== 1. 体检
-if ($Yes -and -not $CheckOnly) { try { Start-Transcript -Path (Join-Path $Root "install-log.txt") -Force | Out-Null } catch {} }
+if ($Yes -and -not $CheckOnly) { try { Start-Transcript -Path (Join-Path $Root "install-log.txt") -Append -Force | Out-Null } catch {} }
 Title "第 1 步：电脑体检（只看不改）"
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
 $build = [int]($os.BuildNumber)
@@ -344,8 +374,9 @@ if ($rec.mode -eq "local" -and (Doing "model")) {
         }
     }
     if ($ollama -and ($models -notcontains $want) -and (Ask "下载大模型 $want 吗（2b 约 2GB、4b 约 3.4GB、9b 约 6.6GB）")) {
-        & $ollama pull $want
-        if ($LASTEXITCODE) { $Failed.Add("大模型 $want 没下完：再运行一次 -Step model 会接着下。开着 Clash 这类代理时先关掉") | Out-Null }
+        $pullErr = $(if ($Yes) { Get-Model $ollama $want } else { & $ollama pull $want; if ($LASTEXITCODE) { "退出码 $LASTEXITCODE" } })
+        if ($pullErr) { Write-Host "$pullErr" -ForegroundColor Red }
+        if ($pullErr) { $Failed.Add("大模型 $want 没下完：再运行一次 -Step model 会接着下。开着 Clash 这类代理时先关掉") | Out-Null }
     }
     if (-not $ollama) { $Todo.Add("装 Ollama：https://ollama.com/download ，装完再运行 -Step model") | Out-Null }
 }
@@ -373,7 +404,8 @@ if (Doing "companion") {
 Title "第 5 步：装陪伴程序的依赖并检查"
 $env:SPIRITPAL_MODEL = $(if ($want) { $want } else { "none" })
 $env:SPIRITPAL_NO_PAUSE = "1"
-& cmd /c "`"$(Join-Path $Companion 'setup.bat')`""
+$bat = "`"$(Join-Path $Companion 'setup.bat')`""
+if ($Yes) { & cmd /c $bat 2>&1 | ForEach-Object { Write-Host "$_" } } else { & cmd /c $bat }   # -Yes 时逐行转一遍，install-log.txt 里才看得到进度
 if (-not (Test-Path $venv)) { $Failed.Add("陪伴程序的依赖没装好，看上面 setup.bat 的提示") | Out-Null }
 elseif ($LASTEXITCODE -eq 1) { $Failed.Add("有依赖没装上，看上面 pip 的报错；再运行一次 -Step companion 会接着装") | Out-Null }
 elseif ($LASTEXITCODE) { $Todo.Add("环境检查有没过的项，看上面 [✗] 那几行") | Out-Null }
@@ -381,7 +413,7 @@ elseif ($LASTEXITCODE) { $Todo.Add("环境检查有没过的项，看上面 [✗
 if ((Doing "voice") -and (Test-Path $venv) -and (Ask "现在把语音识别和语音合成的模型下好吗（约 1.5GB，不下的话第一次启动时再下）")) {
     Title "第 6 步：下载语音模型"
     Push-Location $Companion
-    & $venv -m spiritpal --prepare
+    if ($Yes) { & $venv -u -m spiritpal --prepare 2>&1 | ForEach-Object { Write-Host "$_" } } else { & $venv -m spiritpal --prepare }
     if ($LASTEXITCODE) { $Failed.Add("语音模型没下完：再运行一次 -Step voice 会接着下") | Out-Null }
     Pop-Location
 } elseif ($Step -eq "voice") { $Failed.Add("还没装陪伴程序的依赖：先运行 -Step companion") | Out-Null }
