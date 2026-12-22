@@ -119,7 +119,7 @@ Say "陪伴程序在运行" ($(if (-not $comp -and -not $os) { $NA } elseif (-no
 $local = Join-Path $Root "companion\config.local.toml"
 $eng = [regex]::Match($(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" }), '(?m)^\s*engine\s*=\s*"(kokoro|gptsovits|sapi|piper|none)"').Groups[1].Value
 Say "声音引擎" ($(if ($eng) { $eng } else { "kokoro（默认）" }))
-$gsv = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem $_.Root -Directory -Filter "GPT-SoVITS*" -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName })
+$gsv = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem $_.Root -Directory -Filter "GPT-SoVITS*" -ErrorAction SilentlyContinue } | Where-Object { Test-Path (Join-Path $_.FullName "api_v2.py") } | ForEach-Object { $_.FullName })
 Say "GPT-SoVITS" ($(if ($gsv) { "已有：" + ($gsv -join "；") } else { "各盘根目录没找到（可选，不装也能用）" }))
 Say "本地配置" ($(if (Test-Path $local) { "有 config.local.toml" } else { "无（全部默认）" }))
 $model = "qwen3.5:4b"

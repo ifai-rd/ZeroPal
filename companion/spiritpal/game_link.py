@@ -33,6 +33,7 @@ class GameLink:
         self._state_mtime = 0.0
         self._epoch = ""
         self._lines = 0
+        self.denied = False   # 找到了游戏文件夹但写不进去
         if self.ok:
             try:
                 self._reset_inbox()
@@ -40,8 +41,8 @@ class GameLink:
                 # 实机：AI 助手在沙盒里装的，文件夹被标成“低完整性”，从这里启动的程序就写不了游戏文件夹
                 root = Path(__file__).resolve().parents[2]
                 log.error("写不了游戏文件夹 %s（%s），她进不了游戏。多半是 AI 助手的沙盒改过这个文件夹的权限。"
-                          '关掉陪伴程序，在命令提示符里运行：icacls "%s" /setintegritylevel "(OI)(CI)M"，再重新启动', self.dir, e.strerror or e, root)
-                self.dir = None
+                          '关掉陪伴程序，在命令提示符里运行：icacls "%s" /setintegritylevel "(OI)(CI)M"，再重新启动。提示“拒绝访问”就用管理员身份打开命令提示符', self.dir, e.strerror or e, root)
+                self.dir, self.denied = None, True
                 return
             # 从当前事件文件末尾开始读，不回放旧事件
             try:

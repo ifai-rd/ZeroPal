@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import re
 import sys
 import threading
@@ -188,7 +189,11 @@ class App:
 
         self.cfg, self.persona = cfg, persona
         self.link = GameLink(resolve_runtime_dir(cfg["game"]))
-        if not self.link.ok:
+        if self.link.denied and os.environ.get("SPIRITPAL_FIXPERM") == "1":
+            log.info("交给 start.bat 修好文件夹权限再重新启动")
+            logging.shutdown()
+            os._exit(75)
+        if not self.link.ok and not self.link.denied:
             log.warning("没找到游戏 mod 通信目录，先以“只有桌面立绘”的模式运行。装好 mod 后重启本程序。")
         self.recorder = Recorder(cfg["stt"].get("input_device", ""))
         self.player = Player(cfg["tts"].get("output_device", ""), float(cfg["tts"].get("volume", 1.0)))

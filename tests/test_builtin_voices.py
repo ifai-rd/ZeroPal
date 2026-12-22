@@ -60,10 +60,13 @@ def test_leftover_and_locked(tmp=None):
         raise PermissionError(13, "Permission denied")
     game_link.GameLink._write_atomic = deny
     try:
-        assert not game_link.GameLink(root).ok               # 写不了游戏文件夹：不崩，说清怎么修
+        link = game_link.GameLink(root)
+        assert not link.ok and link.denied                   # 写不了游戏文件夹：不崩，说清怎么修
     finally:
         game_link.GameLink._write_atomic = real
     assert "icacls" in msgs[0]
+    bat = (ROOT / "companion/start.bat").read_text(encoding="utf-8")
+    assert "SPIRITPAL_FIXPERM" in bat and "errorlevel 75" in bat and "icacls" in bat
 
 
 if __name__ == "__main__":
