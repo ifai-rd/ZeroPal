@@ -256,7 +256,7 @@ if ($exeDir) {
     $here = & $verOf (Join-Path $Root "game-mod\ue4ss\Mods\SpiritPal\Scripts\main.lua")
     $inGame = & $verOf (Join-Path $modDir "Scripts\main.lua")
     $modsTxt = Join-Path $exeDir "ue4ss\Mods\mods.txt"
-    $enabled = (Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw -Encoding UTF8) -match "(?m)^\s*SpiritPal\s*:\s*1")
+    $enabled = (Test-Path (Join-Path $modDir "enabled.txt")) -or ((Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw -Encoding UTF8) -match "(?m)^\s*SpiritPal\s*:\s*1"))
     if (-not (Test-Path $modDir)) { Info "零伴 mod" "还没装" }
     elseif (-not $enabled) { Warn "零伴 mod" "装了 v$inGame，但 mods.txt 里没启用（下一步装 mod 时会顺手启用）" }
     elseif ($here -and $inGame -and $here -ne $inGame) { Warn "零伴 mod" "游戏里是 v$inGame，这个文件夹里是 v$here（下一步装 mod 会更新）" }
@@ -390,7 +390,9 @@ elseif ($text -notmatch "(?m)^\s*\[llm\]") {
     if ($rec.mode -eq "local" -and $want -ne "qwen3.5:4b") { $text += "`r`n[llm]`r`nmodel = `"$want`"`r`n"; $changed = $true }
     elseif ($rec.mode -eq "nogpu") { $text += "`r`n[llm]`r`n# 省显卡模式（安装时按体检结果设的）。想聊天：设置页 → 灵智 里接远程 AI 或改回 true`r`nenabled = false`r`n"; $changed = $true }
 } elseif ($rec.mode -eq "local") {
-    Info "大模型" "config.local.toml 里已经有 [llm]，没动它。要换模型在设置页 → 灵智 里改"
+    $cur = [regex]::Match($text, '(?m)^\s*model\s*=\s*"([^"]+)"').Groups[1].Value
+    if ($cur -and $cur -ne $want -and $models -notcontains $cur) { $Todo.Add("设置里选的大模型是 $cur，但没下载。把 companion\config.local.toml 的 [llm] model 改成 $want，或者问过玩家再运行 -Step model -Model $cur") | Out-Null }
+    else { Info "大模型" "config.local.toml 里已经有 [llm]，没动它。要换模型在设置页 → 灵智 里改" }
 }
 if ($GameDir -and -not (Find-Game) -and $text -notmatch "(?m)^\s*game_dir\s*=") {
     $text += "`r`n[game]`r`ngame_dir = `"$($GameDir.Replace('\', '/'))`"`r`n"; $changed = $true

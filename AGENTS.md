@@ -52,9 +52,10 @@
 
 ## 出问题时
 
-1. 再跑一次诊断，先照“下一步”做。
-2. 还不行，按现象查 [docs/排错.md](docs/排错.md)，里面写了看哪个日志、怎么修。
-3. 更细的单项检查：`cd companion; .venv\Scripts\python -m spiritpal --check --json`
+1. 再跑一次诊断，看“下一步”。它只说缺什么，和玩家说的现象对不上时，以日志为准。
+2. 玩家只说“帮我查”：先告诉他原因和打算怎么修。要改游戏文件夹、要下载、要换他自己选的设置，等他点头再动手。
+3. 按现象查 [docs/排错.md](docs/排错.md)，里面写了看哪个日志、怎么修。
+4. 更细的单项检查：`cd companion; .venv\Scripts\python -m spiritpal --check --json`
 
 ## 想改设置、做角色、改代码
 

@@ -8,20 +8,21 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..\..")
 $Info = [ordered]@{}
+$NA = "查不到（权限不够）"   # 只读沙箱里系统查询会失败，别显示成 0 或「没有」
 $Next = New-Object System.Collections.Generic.List[string]
 $Installer = "powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 -Yes"
 $fix = @{ mod = $false; model = $false; companion = $false; voice = $false }
 function Say($k, $v) { $Info[$k] = $v; Write-Host ("{0,-14} {1}" -f $k, $v) }
 function Tail($path, $n) {
-    if (Test-Path $path) { Get-Content $path -Tail $n -Encoding UTF8 -ErrorAction SilentlyContinue } else { @() }
+    if (Test-Path $path) { Get-Content $path -Tail $n -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Length -gt 200) { $_.Substring(0, 200) + "…" } else { $_ } } } else { @() }
 }
 
 Write-Host "== 电脑 =="
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-Say "系统" ("{0} {1}" -f $os.Caption, $os.BuildNumber)
-Say "内存GB" ([math]::Round($os.TotalVisibleMemorySize / 1MB, 1))
+Say "系统" ($(if ($os) { "{0} {1}" -f $os.Caption, $os.BuildNumber } else { $NA }))
+Say "内存GB" ($(if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) } else { $NA }))
 $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
-Say "CPU" ("{0}（{1} 线程）" -f $cpu.Name.Trim(), $cpu.NumberOfLogicalProcessors)
+Say "CPU" ($(if ($cpu) { "{0}（{1} 线程）" -f $cpu.Name.Trim(), $cpu.NumberOfLogicalProcessors } else { $NA }))
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($smi) {
     $g = (& nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader,nounits | Select-Object -First 1) -split ",\s*"
@@ -34,7 +35,7 @@ if ($smi) {
     $Info["vram_total_mb"] = $null
 }
 $freeC = (Get-PSDrive C -ErrorAction SilentlyContinue).Free
-Say "C盘剩余GB" ([math]::Round($freeC / 1GB, 1))
+Say "C盘剩余GB" ($(if ($freeC) { [math]::Round($freeC / 1GB, 1) } else { $NA }))
 
 Write-Host "`n== 游戏 =="
 if (-not $GameDir) {
@@ -70,7 +71,8 @@ if ($exeDir) {
     if (-not $ue) { $fix.mod = $true }
     $modDir = Join-Path $exeDir "ue4ss\Mods\SpiritPal"
     $modsTxt = Join-Path $exeDir "ue4ss\Mods\mods.txt"
-    $enabled = (Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw) -match "(?m)^\s*SpiritPal\s*:\s*1")
+    # mod 文件夹里有 enabled.txt 时，UE4SS 不看 mods.txt 也会加载它
+    $enabled = (Test-Path (Join-Path $modDir "enabled.txt")) -or ((Test-Path $modsTxt) -and ((Get-Content $modsTxt -Raw) -match "(?m)^\s*SpiritPal\s*:\s*1"))
     $ver = ""
     if (Test-Path "$modDir\Scripts\main.lua") { $m = Select-String -Path "$modDir\Scripts\main.lua" -Pattern 'VERSION = "([^"]+)"' | Select-Object -First 1; if ($m) { $ver = $m.Matches[0].Groups[1].Value } }
     Say "零伴mod" ($(if (Test-Path $modDir) { "已装 v$ver，" + $(if ($enabled) { "已启用" } else { "mods.txt 里没启用" }) } else { "没装" }))
@@ -107,7 +109,7 @@ $comp = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pyth
 $logAll = Tail (Join-Path $Root "companion\spiritpal.log") 3000
 $ready = [bool]($logAll | Where-Object { $_ -match "准备就绪" })
 $linked = [bool]($logAll | Where-Object { $_ -match "已连上游戏" })
-Say "陪伴程序在运行" ($(if (-not $comp) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
+Say "陪伴程序在运行" ($(if (-not $comp -and -not $os) { $NA } elseif (-not $comp) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
 $local = Join-Path $Root "companion\config.local.toml"
 Say "本地配置" ($(if (Test-Path $local) { "有 config.local.toml" } else { "无（全部默认）" }))
 $model = "qwen3.5:4b"
@@ -136,7 +138,10 @@ if ($ol) {
     $names = @(Get-OllamaModels)
     Say "Ollama模型" ($(if ($names) { $names -join ", " } else { "一个都没有" }))
     Say "模型已下载" ($names -contains $model)
-    if ($needOllama -and $names -notcontains $model) { $fix.model = $true }
+    if ($needOllama -and $names -notcontains $model) {
+        if ($names -and $cfgText -match '(?m)^\s*model\s*=') { $Next.Add("设置里选的大模型是 $model，但没下载。告诉玩家，让他选：把 companion\config.local.toml 的 [llm] model 改成已有的 $($names -join ' 或 ')（马上能用），或者下载它（$Installer -Step model -Model $model）") | Out-Null }
+        else { $fix.model = $true }
+    }
     try {
         $ps = (Invoke-RestMethod "http://127.0.0.1:11434/api/ps" -TimeoutSec 3 -ErrorAction Stop).models
         if ($ps) { Say "显存里的模型" (($ps | ForEach-Object { $_.name }) -join ", ") }
@@ -162,7 +167,7 @@ if ($fix.model) { $Next.Add("$Installer -Step model") | Out-Null }
 if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
 if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
 if (-not $Next.Count) {
-    if (-not $comp) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
+    if (-not $comp -and $os) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
     if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
     if ($comp -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
 }
