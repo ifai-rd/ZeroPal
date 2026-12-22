@@ -17,7 +17,7 @@ class Fake(BaseHTTPRequestHandler):
         name = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["model"]
         self.send_response(200); self.end_headers()
         rows = [{"status": "pulling", "total": 3_000_000_000, "completed": i * 30_000_000} for i in range(1, 101)] + [{"status": "success"}]
-        for r in ([{"error": "file does not exist"}] if name == "bad" else rows):
+        for r in ({"bad": [{"error": "file does not exist"}], "fakeip": [{"error": "dial tcp: non-public address 198.18.0.5"}]}.get(name, rows)):
             self.wfile.write((json.dumps(r) + "\n").encode())
 
     def log_message(self, *a):
@@ -41,4 +41,5 @@ if __name__ == "__main__":
         assert "ERR=[]" in out and "51%" in out and "下载好了" in out, out
         assert out.count("%") <= 22, "进度别刷屏"
         assert "ERR=[file does not exist]" in run("bad", srv.server_port)
+        assert "198.18" in run("fakeip", srv.server_port)
         print("ok")

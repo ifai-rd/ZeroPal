@@ -58,12 +58,18 @@ if (-not $GameDir) {
     }
 }
 Say "游戏目录" ($(if ($GameDir) { $GameDir } else { "没找到（可用 -GameDir 指定）" }))
-$exeDir = $null
+$exeDir = $null; $live = $false
 if ($GameDir) {
     foreach ($p in @("platform\steam", "platform\wegame")) { if (Test-Path (Join-Path $GameDir "$p\PBZ.exe")) { $exeDir = Join-Path $GameDir $p; break } }
 }
 $gameOn = [bool](Get-Process PBZ -ErrorAction SilentlyContinue)
-Say "游戏在运行" $gameOn
+if ($exeDir) {
+    # 游戏里的 mod 每秒都写 state.json：只读沙箱看不到进程时，靠它判断游戏开没开
+    $sf = Get-Item (Join-Path $exeDir "ue4ss\Mods\SpiritPal\runtime\state.json") -ErrorAction SilentlyContinue
+    $live = [bool]($sf -and ((Get-Date) - $sf.LastWriteTime).TotalSeconds -lt 10)
+}
+if ($live) { $gameOn = $true }
+Say "游戏在运行" ($(if (-not $gameOn -and -not $os) { $NA } else { $gameOn }))
 if (-not $exeDir) { $Next.Add("问玩家游戏装在哪（Steam 里右键游戏 → 管理 → 浏览本地文件），后面的命令都加上 -GameDir 那个目录") | Out-Null }
 if ($exeDir) {
     $ue = (Test-Path (Join-Path $exeDir "dwmapi.dll")) -and (Test-Path (Join-Path $exeDir "ue4ss"))
@@ -132,6 +138,7 @@ function Get-OllamaModels {
     return @(Get-ChildItem $lib -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         $n = $_.Name; Get-ChildItem $_.FullName -File -ErrorAction SilentlyContinue | ForEach-Object { "${n}:$($_.Name)" } })
 }
+$sizes = @{ "qwen3.5:2b" = "2～3 GB"; "qwen3.5:4b" = "约 3.4 GB"; "qwen3.5:9b" = "约 6.6 GB" }
 $ol = Get-Command ollama -ErrorAction SilentlyContinue
 if (-not $ol) { $cand = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"; if (Test-Path $cand) { $ol = $cand } }
 if ($ol) {
@@ -139,7 +146,7 @@ if ($ol) {
     Say "Ollama模型" ($(if ($names) { $names -join ", " } else { "一个都没有" }))
     Say "模型已下载" ($names -contains $model)
     if ($needOllama -and $names -notcontains $model) {
-        if ($names -and $cfgText -match '(?m)^\s*model\s*=') { $Next.Add("设置里选的大模型是 $model，但没下载。告诉玩家，让他选：把 companion\config.local.toml 的 [llm] model 改成已有的 $($names -join ' 或 ')（马上能用），或者下载它（$Installer -Step model -Model $model）") | Out-Null }
+        if ($names -and $cfgText -match '(?m)^\s*model\s*=') { $Next.Add("设置里选的大模型是 $model，但没下载。告诉玩家，让他选：把 companion\config.local.toml 的 [llm] model 改成已有的 $($names -join ' 或 ')（马上能用），或者下载它（$(if ($sizes[$model]) { $sizes[$model] } else { "几 GB" })，$Installer -Step model -Model $model）") | Out-Null }
         else { $fix.model = $true }
     }
     try {
@@ -168,6 +175,7 @@ if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
 if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
 if (-not $Next.Count) {
     if (-not $comp -and $os) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
+    if (-not $comp -and -not $os) { $Next.Add("权限不够，看不到陪伴程序开没开：看 companion\spiritpal.log 最后几行的时间，或者直接问玩家") | Out-Null }
     if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
     if ($comp -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
 }
