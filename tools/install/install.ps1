@@ -131,20 +131,22 @@ function Get-Model($exe, $name, $base = "http://127.0.0.1:11434") {
         $body = [Text.Encoding]::UTF8.GetBytes((@{ model = $name } | ConvertTo-Json -Compress))
         $s = $req.GetRequestStream(); $s.Write($body, 0, $body.Length); $s.Close()
         $rd = New-Object IO.StreamReader($req.GetResponse().GetResponseStream())
-        $last = -5
+        $last = -5; $bytes = 0; $seen = Get-Date; $said = 15   # 按「字节多久没增加」计时：Ollama 重试时每秒都发状态行，不能算有进展
+        $t = $rd.ReadLineAsync()
         while ($true) {
-            $t = $rd.ReadLineAsync(); $idle = 0
-            while (-not $t.Wait(15000)) {
-                $idle += 15
-                if ($idle -ge 300) { return "5 分钟没有动静，下载中断了" }
-                Write-Host "还在连接下载服务器…（$idle 秒）"
-            }
+            $got = $t.Wait(1000)
+            $idle = [int]((Get-Date) - $seen).TotalSeconds
+            if ($idle -ge 300) { return "5 分钟没有动静，下载中断了" }
+            if ($idle -ge $said) { Write-Host "还在等下载服务器…（$idle 秒没有新进度）"; $said += 15 }
+            if (-not $got) { continue }
             $row = $t.Result
             if ($null -eq $row) { break }
+            $t = $rd.ReadLineAsync()
             if (-not $row.Trim()) { continue }
             $d = $row | ConvertFrom-Json
             if ($d.error) { return "$($d.error)" }
             if ($d.status -eq "success") { Write-Host "大模型 $name 下载好了" -ForegroundColor Green; return "" }
+            if ($d.completed -and $d.completed -ne $bytes) { $bytes = $d.completed; $seen = Get-Date; $said = 15 }
             if ($d.total -gt 1e8 -and $d.completed) {
                 $pct = [int][math]::Floor(100 * $d.completed / $d.total)
                 if ($pct -ge $last + 5) { $last = $pct; Write-Host ("下载 {0}：{1}%（{2:N1} / {3:N1} GB）" -f $name, $pct, ($d.completed / 1e9), ($d.total / 1e9)) }
@@ -382,7 +384,7 @@ if ($rec.mode -eq "local" -and (Doing "model")) {
         }
     }
     if ($ollama -and ($models -notcontains $want) -and (Ask "下载大模型 $want 吗（2b 约 2～3GB、4b 约 3.4GB、9b 约 6.6GB）")) {
-        $pullErr = $(if ($Yes) { Get-Model $ollama $want } else { & $ollama pull $want; if ($LASTEXITCODE) { "退出码 $LASTEXITCODE" } })
+        $pullErr = $(if ($Yes) { Get-Model $ollama $want } else { & $ollama pull $want | Out-Host; if ($LASTEXITCODE) { "退出码 $LASTEXITCODE" } })
         if ($pullErr) { Write-Host "$pullErr" -ForegroundColor Red }
         if ("$pullErr" -match "198\.18\.|non-public") { $Failed.Add("大模型 $want 下不了：网络代理（Clash 这类，可能装在路由器上）开着 fake-ip 模式，Ollama 不接受它给的地址。关掉代理，或者在代理的 fake-ip 排除名单里加 *.r2.cloudflarestorage.com 和 registry.ollama.ai，再运行一次 -Step model") | Out-Null }
         elseif ($pullErr) { $Failed.Add("大模型 $want 没下完：再运行一次 -Step model 会接着下。开着 Clash 这类代理时先关掉") | Out-Null }
@@ -394,7 +396,7 @@ if ($rec.mode -eq "local" -and (Doing "model")) {
 $local = Join-Path $Companion "config.local.toml"
 $text = if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "# 本机设置，覆盖 config.toml。删掉这个文件 = 恢复默认。`r`n" }
 $changed = $false
-if (-not (Doing "model")) { }
+if (-not (Doing "model") -or $pullErr) { }   # 没下成就别写进设置，不然她会只剩固定台词
 elseif ($text -notmatch "(?m)^\s*\[llm\]") {
     if ($rec.mode -eq "local" -and $want -ne "qwen3.5:4b") { $text += "`r`n[llm]`r`nmodel = `"$want`"`r`n"; $changed = $true }
     elseif ($rec.mode -eq "nogpu") { $text += "`r`n[llm]`r`n# 省显卡模式（安装时按体检结果设的）。想聊天：设置页 → 灵智 里接远程 AI 或改回 true`r`nenabled = false`r`n"; $changed = $true }

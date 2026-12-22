@@ -3,7 +3,7 @@
 python -m spiritpal            正常启动（悬浮立绘 + 托盘 + 按键说话）
 python -m spiritpal --check    检查环境（大模型、麦克风、游戏目录）；没过退出码是 1，加 --json 给程序读
 python -m spiritpal --prepare  提前下好语音识别和语音合成的模型（约 1.5GB）
-python -m spiritpal --install-gsv D:\\ --install-voices 声音包.zip   装 GPT-SoVITS 和女声、男声的声音
+python -m spiritpal --install-gsv D:\\   装 GPT-SoVITS（声音更像真人，自带一男一女）
 python -m spiritpal --voices   试听 Kokoro 中文女声，挑一个喜欢的
 python -m spiritpal --console  不开界面，在命令行里打字聊天（调试用）
 python -m spiritpal --preview-skin 形象 输出.png   画形象三视图（做形象时自查）
@@ -129,7 +129,7 @@ def cmd_prepare(cfg) -> int:
 
 
 def cmd_install_voices(gsv_parent: str | None, voices_zip: str | None) -> int:
-    """命令行版的“设置 → 声音 → 下载安装 / 选声音包”。两样都好了就把声音引擎换过去。"""
+    """命令行版的“设置 → 声音 → 下载安装 / 导入声音包”。装好了就把声音引擎换过去。"""
     from . import readiness
     from .settings_store import SettingsStore
 
@@ -150,9 +150,8 @@ def cmd_install_voices(gsv_parent: str | None, voices_zip: str | None) -> int:
     except (RuntimeError, OSError, ValueError) as e:
         print(f"[✗] {e}")
         return 1
-    voices = list((APP_DIR / "voices").glob("*/*.ckpt"))
-    if readiness.gsv_problem(gsv()) or not voices:
-        print("还差：" + ("GPT-SoVITS（--install-gsv 文件夹）" if voices else "声音包（--install-voices 声音包.zip）"))
+    if readiness.gsv_problem(gsv()):
+        print("还差：GPT-SoVITS（--install-gsv 文件夹）")
         return 2
     store.set("tts.engine", "gptsovits")
     store.save_app()
@@ -820,7 +819,7 @@ def main():
     ap.add_argument("--json", action="store_true", help="和 --check 一起用，输出 JSON")
     ap.add_argument("--prepare", action="store_true", help="提前下好语音识别和语音合成的模型（约 1.5GB）")
     ap.add_argument("--install-gsv", metavar="文件夹", help="把 GPT-SoVITS 装到这个文件夹里（下载约 8GB，要留 25GB）；里面已经有就直接用")
-    ap.add_argument("--install-voices", metavar="声音包.zip", help="放好声音包（ZeroPal-voices.zip）")
+    ap.add_argument("--install-voices", metavar="声音包.zip", help="导入你自己的 GPT-SoVITS 声音包")
     ap.add_argument("--voices", action="store_true")
     ap.add_argument("--console", action="store_true")
     ap.add_argument("--preview-skin", nargs=2, metavar=("形象文件或名字", "输出.png"),

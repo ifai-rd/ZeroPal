@@ -17,4 +17,3 @@ companion/npu_llm.log
 companion/deleted_personas/
 companion/voices/*/*.ckpt
 companion/voices/*/*.pth
-companion/voices/*/*.wav

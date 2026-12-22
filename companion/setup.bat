@@ -27,6 +27,7 @@ if not defined PIP_INDEX_URL (
 )
 echo 下载源：%PIP_INDEX_URL%
 python -m pip install --upgrade pip
+echo [ZeroPal] 正在装依赖。最后一步 Installing 约 5 分钟没有新输出是正常的，不要关窗口
 pip install -r requirements.txt
 if errorlevel 1 (
   echo.

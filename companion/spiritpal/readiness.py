@@ -277,8 +277,8 @@ def pull_ollama(base: str, model: str, say) -> None:
 
 
 def import_voice_zip(path: Path, dest: Path | None = None) -> int:
-    """把声音包压缩包放进 companion/voices。只收声音文件，返回放进去几个文件。"""
-    dest = dest or APP_DIR / "voices"
+    """把声音包压缩包放进 my_voices/gsv。只收声音文件，返回放进去几个文件。"""
+    dest = dest or APP_DIR / "my_voices" / "gsv"
     ok = {".ckpt", ".pth", ".wav", ".json", ".txt", ".md"}
     n = 0
     with zipfile.ZipFile(path) as z:

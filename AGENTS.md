@@ -19,7 +19,7 @@
 
 所有命令都在仓库根目录、用 PowerShell 运行。
 
-1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 55MB）：
+1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 55MB）。玩家给了别的地址或文件夹，就用他给的：
    ```powershell
    Invoke-WebRequest https://github.com/ifai-rd/ZeroPal/archive/refs/heads/main.zip -OutFile D:\zeropal.zip -UseBasicParsing
    Expand-Archive D:\zeropal.zip D:\ ; Rename-Item D:\ZeroPal-main ZeroPal ; Set-Location D:\ZeroPal
@@ -48,7 +48,13 @@
    `companion\spiritpal.log` 出现“准备就绪”就是启动好了，一般一分钟内，最多等两分钟。
 6. **请玩家做你做不了的**：启动游戏并读档（显示模式选“无边框窗口”），几秒后小精灵会飞到身边；按住 Esc 下面的 `` ` `` 键说句话。然后再跑一次诊断，两边都显示“正在运行”就装好了。
 
+**可选：更像真人的声音。** 装好并能用以后再提一句：“想要更像真人的声音，可以再装 GPT-SoVITS，约 8GB。”玩家想要再照 [skills/zeropal-setup/SKILL.md](skills/zeropal-setup/SKILL.md) 的“GPT-SoVITS 声音”装。自带的一男一女两个声音已经在项目里；不装就用默认声音，什么都不影响。
+
 没亲眼看到第 6 步的结果，就告诉玩家“程序装好了，还差进游戏确认”，不要说全部成功。
+
+## 更新到新版
+
+先请玩家退出游戏和陪伴程序。新 ZIP 解压到临时文件夹，再用 `robocopy <新文件夹> <原文件夹> /E` 覆盖过去（**不要加 `/MIR`、`/PURGE`**，会删掉她的记忆和玩家的设置；robocopy 退出码 0～7 都算成功），然后运行 `-Step mod`、`-Step companion`，再启动。
 
 ## 出问题时
 

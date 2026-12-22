@@ -44,20 +44,20 @@ def test_voice_zip():
     r = tmp()
     z = r / "ZeroPal-voices.zip"
     with zipfile.ZipFile(z, "w") as f:
-        f.writestr("x/voice_f/voices.json", '{"voices": [{"id": "f", "name": "福", "gpt_weights": "a.ckpt", "sovits_weights": "a.pth", "ref_audio": "r.wav", "ref_text": "好"}]}')
+        f.writestr("x/pack1/voices.json", '{"voices": [{"id": "f", "name": "福", "gpt_weights": "a.ckpt", "sovits_weights": "a.pth", "ref_audio": "r.wav", "ref_text": "好"}]}')
         for n in ("a.ckpt", "a.pth", "r.wav", "run.exe"):
-            f.writestr(f"x/voice_f/{n}", "1")
+            f.writestr(f"x/pack1/{n}", "1")
         f.writestr("../evil.ckpt", "1")
     out = r / "voices"
     assert rd.import_voice_zip(z, out) == 4
-    assert not (out / "voice_f" / "run.exe").exists() and not (r / "evil.ckpt").exists()
+    assert not (out / "pack1" / "run.exe").exists() and not (r / "evil.ckpt").exists()
     assert gsv_voices.load_voices(out)[0]["problem"] == ""
 
 
 def test_builtin_listed():
     vs = {v["id"]: v for v in gsv_voices.all_voices({"voices_dir": str(tmp())})}
-    assert set(vs) == {"voice_f", "voice_m"}
-    assert all(v["builtin"] for v in vs.values())
+    assert set(vs) == {"xiaoqing", "laoke"}
+    assert all(v["builtin"] and not v["problem"] and not v["gpt_weights"] for v in vs.values())
 
 
 def test_download_resume():

@@ -54,13 +54,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 
 ### GPT-SoVITS 声音（可选，声音最像真人）
 
-下载约 8GB，要留 25GB 空间，先问玩家要不要。声音包 `ZeroPal-voices.zip` 在 [Releases](https://github.com/ifai-rd/ZeroPal/releases)。
+不装也不影响使用：默认的 Kokoro 照常说话。想要更像真人的声音才装，下载约 8GB，要留 25GB 空间，先问玩家要不要。
+
+自带的两个声音已经在 `companion\voices\`，不用另外下载：小晴（女，奥瑞莉、猫主子用）、老柯（男，奶蛙用）。它们是用文字描述合成出来的，不是任何真人、演员或角色的声音，可以放心装；做法和许可见 `companion\voices\README.md`。
 
 ```powershell
-cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\ --install-voices D:\Downloads\ZeroPal-voices.zip
+cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\
 ```
 
-`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。两样都好了会自动把声音引擎换成 GPT-SoVITS。也可以分两次运行。下载久，放后台。
+`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。装好会自动把声音引擎换成 GPT-SoVITS，各角色用自己的默认声音。下载久，放后台。以后它启动失败，程序会自动退回 Kokoro。
 
 ## 3. 配置文件地图
 
@@ -69,7 +71,7 @@ cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\ --install-voic
 | 玩家想改 | 改哪里 | 键 | 何时生效 |
 |---|---|---|---|
 | 大模型 | `companion\config.local.toml` | `[llm] model` | 几秒后自动换上，不用重启 |
-| 声音引擎 | 同上 | `[tts] engine`：`kokoro` / `gptsovits`（推荐，自带女声、男声；要另外装 GPT-SoVITS 和声音包，见 `docs/使用说明.md`）/ `sapi` / `none` | 几秒后自动换上 |
+| 声音引擎 | 同上 | `[tts] engine`：`kokoro` / `gptsovits`（推荐，自带一男一女；要另外装 GPT-SoVITS，见上面一节）/ `sapi` / `none` | 几秒后自动换上 |
 | 音量 | 同上 | `[tts] volume` | 下一句话 |
 | 话痨程度 | 同上 | `[banter] chattiness`（0~1）、`min_gap_seconds`、`enabled` | 下一句话 |
 | 按键 | 同上 | `[hotkeys] push_to_talk`（如 `` "`" ``、`"caps_lock"`、`"f9"`、`"mouse_x1"`）。只有这一个键能改 | 重启陪伴程序 |

@@ -165,7 +165,7 @@ def test_settings_saves_clone():
     w._write_game = lambda: None
     w.store.save_persona_local = lambda *a, **k: None
     w.seg_tts.set_value("gptsovits")
-    w._fill_gsv("")      # 选“我自己录的声音”（自带角色默认用女声）
+    w._fill_gsv("")      # 选“我自己录的声音”（自带角色默认用自带的声音）
     w._voice_vis()
     assert not w.row_clone.isHidden()
     w.clone_audio = "/tmp/x.wav"

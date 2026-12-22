@@ -54,7 +54,7 @@ accent = [1.00, 0.82, 0.30]
 [voice]
 # 偏冷、偏成熟的女声；用 voices.bat 或设置页“声音”试听挑一个
 kokoro_voice = "zf_002"
-gsv_voice = "voice_f"      # 声音引擎选 GPT-SoVITS 时用哪个声音
+gsv_voice = "xiaoqing"      # 声音引擎选 GPT-SoVITS 时用哪个声音
 speed = 0.95
 piper_model = ""
 

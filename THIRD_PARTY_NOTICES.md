@@ -19,4 +19,6 @@
 
 选用的“图片生成 3D”网站（Tripo、Meshy、混元 3D 等）由玩家自己注册使用，生成结果的版权和用途按各网站的条款。混元 3D 开源版的许可是非商业，并且不适用于欧盟、英国、韩国。
 
+自带的两段参考录音（`companion/voices/`）是用 [Qwen3-TTS VoiceDesign](https://github.com/QwenLM/Qwen3-TTS)（Apache-2.0）按文字描述生成的，模型本身不在仓库里，见 `companion/voices/README.md`。
+
 参考过但没有使用代码或资源的项目，见 README 的“参考与致谢”。

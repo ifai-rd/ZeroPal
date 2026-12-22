@@ -99,10 +99,10 @@ def kokoro_local_dir(repo: str = KOKORO_REPO) -> Path | None:
 
 
 def kokoro_voices(repo: str = KOKORO_REPO) -> list[str]:
-    """可选的女声：本机已下载就列本机有的，否则列官方清单。"""
+    """可选的中文声音，女声（zf_）在前、男声（zm_）在后：本机已下载就列本机有的，否则列官方清单里的女声。"""
     snap = kokoro_local_dir(repo)
     if snap:
-        local = sorted(p.stem for p in (snap / "voices").glob("zf_*.pt"))
+        local = [p.stem for g in ("zf_*.pt", "zm_*.pt") for p in sorted((snap / "voices").glob(g))]
         if local:
             return local
     return list(KOKORO_ZH_FEMALE)
@@ -455,7 +455,7 @@ class GptSovitsTTS(TTS):
             from .gsv_voices import all_voices
 
             usable = [v["id"] for v in all_voices(cfg) if not v["problem"]]
-            first = "voice_f" if "voice_f" in usable else next(iter(usable), "")
+            first = next(iter(usable), "")
             if first:
                 voice = {**voice, "gsv_voice": first}
         if voice.get("gsv_voice"):
@@ -468,9 +468,10 @@ class GptSovitsTTS(TTS):
             if v["problem"]:
                 raise RuntimeError(f"声音“{v['name']}”不能用：{v['problem']}")
             self.ref, self.prompt, self.prompt_lang = v["ref_audio"], v["ref_text"], v["ref_lang"]
-            self._weights = (v["gpt_weights"], v["sovits_weights"])
-            self.label = f"声音包“{v['name']}”（GPT-SoVITS）"
-            log.info("GPT-SoVITS 用声音包里的“%s”", v["name"])
+            self._weights = (v["gpt_weights"], v["sovits_weights"]) if v["gpt_weights"] else self._base_weights()
+            self.speed *= v["speed"]
+            self.label = f"声音“{v['name']}”（GPT-SoVITS）"
+            log.info("GPT-SoVITS 用声音“%s”", v["name"])
         elif voice.get("clone_audio"):
             from .voice_clone import check
 
@@ -480,14 +481,7 @@ class GptSovitsTTS(TTS):
             self.ref, self.prompt = str(Path(voice["clone_audio"]).resolve()), voice["clone_text"].strip()
             self.label = f"自己的录音 {Path(voice['clone_audio']).name}（GPT-SoVITS）"
             # 克隆真人时先切回通用底模：实测要是还挂着别的角色权重，克隆出来会混进那个角色的音色
-            self._weights = (cfg.get("base_gpt_weights", ""), cfg.get("base_sovits_weights", ""))
-            if not self._weights[0]:   # 没填：用整合包自带的底模
-                from .readiness import find_gsv_dir
-
-                pre = Path(find_gsv_dir(cfg) or ".") / "GPT_SoVITS" / "pretrained_models" / "gsv-v2final-pretrained"
-                g, s = sorted(pre.glob("s1*.ckpt")), sorted(pre.glob("s2G*.pth"))
-                if g and s:
-                    self._weights = (str(g[0]), str(s[0]))
+            self._weights = self._base_weights()
         else:
             # 用专门训练的角色权重：每次启动都切过去。实测 api_v2 会把最后一次切换写回 tts_infer.yaml，
             # 克隆过一次（切了底模）以后，下次启动角色声音就没了
@@ -498,6 +492,16 @@ class GptSovitsTTS(TTS):
         if not in_quiet_hours(self.quiet):
             self._ensure_server()
             self._set_weights(*self._weights)
+
+    def _base_weights(self) -> tuple[str, str]:
+        """通用底模：配置里填的优先，否则用整合包自带的。都找不到返回空，服务挂着哪套就用哪套。"""
+        if self.cfg.get("base_gpt_weights"):
+            return self.cfg["base_gpt_weights"], self.cfg.get("base_sovits_weights", "")
+        from .readiness import find_gsv_dir
+
+        pre = Path(find_gsv_dir(self.cfg) or ".") / "GPT_SoVITS" / "pretrained_models" / "gsv-v2final-pretrained"
+        g, s = sorted(pre.glob("s1*.ckpt")), sorted(pre.glob("s2G*.pth"))
+        return (str(g[0]), str(s[0])) if g and s else ("", "")
 
     # ---------------------------------------------------------- 服务的启动和关闭
     def _alive(self) -> bool:

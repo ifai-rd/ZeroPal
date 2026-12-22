@@ -22,7 +22,7 @@ def test_persona():
     assert not SettingsStore.can_delete_persona("naiwa")
     pd, _ = SettingsStore.load_persona_data("naiwa")
     assert buddies.find(pd["look"]["buddy"]) is not None
-    voices = json.loads((ROOT / "companion/voices/voice_m/voices.json").read_text(encoding="utf-8"))
+    voices = json.loads((ROOT / "companion/voices/laoke/voices.json").read_text(encoding="utf-8"))
     assert f'"{pd["voice"]["gsv_voice"]}"' in json.dumps(voices)
     assert (ROOT / "companion/personas/naiwa" / pd["avatar"]["file"]).is_file()
     print("PASS naiwa persona")

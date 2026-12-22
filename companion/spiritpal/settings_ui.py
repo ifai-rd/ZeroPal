@@ -1769,18 +1769,17 @@ class SettingsWindow(QWidget):
         c = Card("⑤ 声音", "voice")
         self.seg_tts = Segmented([("kokoro", "Kokoro 本地"), ("gptsovits", "GPT-SoVITS（推荐）"), ("sapi", "Windows 语音"), ("none", "静音")], "kokoro")
         self.seg_tts.changed.connect(self._engine_picked)
-        c.lay.addWidget(row("引擎", self.seg_tts, "GPT-SoVITS：声音最像真人，自带女声、男声，要另外装好 GPT-SoVITS。Kokoro：装完就能用，CPU 就能跑。"))
+        c.lay.addWidget(row("引擎", self.seg_tts, "GPT-SoVITS：声音最像真人，自带一男一女两个声音，要另外装好 GPT-SoVITS。Kokoro：装完就能用，CPU 就能跑。"))
         self.get_kokoro = GetRow(("下载", lambda: self._get("kokoro", self.get_kokoro)))
         self.get_gsv = GetRow(("下载安装", self._install_gsv), ("已经装过，选文件夹", self._pick_gsv_dir))
-        self.get_voices = GetRow(("选声音包（.zip）", self._import_voices))
-        for g in (self.get_kokoro, self.get_gsv, self.get_voices):
+        for g in (self.get_kokoro, self.get_gsv):
             g.hide()
             c.lay.addWidget(g)
         self.cb_kokoro = NoWheelCombo()
         self.cb_kokoro.setEditable(False)  # 只能选列表里有的，手填不存在的音色会卡住
         self.cb_kokoro.addItems(kokoro_voices())
         self.cb_kokoro.currentTextChanged.connect(lambda _: self._dirty_if_user())
-        self.row_kokoro = row("Kokoro 音色", self.cb_kokoro, "中文女声，编号不连续（比如没有 zf_020），只能从列表里挑")
+        self.row_kokoro = row("Kokoro 音色", self.cb_kokoro, "zf 开头是女声，zm 开头是男声。编号不连续，只能从列表里挑")
         c.lay.addWidget(self.row_kokoro)
         # 声音包：GPT-SoVITS 声音（my_voices/gsv 里的 voices.json），每个角色各挑一个
         gw = QWidget()
@@ -1794,12 +1793,16 @@ class SettingsWindow(QWidget):
         b_gdir.setCursor(Qt.PointingHandCursor)
         b_gdir.clicked.connect(self._open_gsv_dir)
         gl.addWidget(b_gdir)
+        self.b_gzip = QPushButton("导入声音包…")
+        self.b_gzip.setCursor(Qt.PointingHandCursor)
+        self.b_gzip.clicked.connect(self._import_voices)
+        gl.addWidget(self.b_gzip)
         b_gref = QPushButton("刷新")
         b_gref.setCursor(Qt.PointingHandCursor)
         b_gref.clicked.connect(lambda: self._fill_gsv(self.cb_gsv.currentData() or ""))
         gl.addWidget(b_gref)
         self.row_gsv = row("声音", gw, "选“我自己录的声音”就用下面的录音；选声音包里的声音就不用录音。"
-                                       "自带女声、男声；自己的声音包放在 my_voices\\gsv 文件夹（每个包一份 voices.json），放好点“刷新”")
+                                       "自己的声音包点“导入声音包…”选 zip，或放进 my_voices\\gsv 文件夹（每个包一份 voices.json）再点“刷新”")
         c.lay.addWidget(self.row_gsv)
         # 自己录的声音：拍了室友做成角色，再让他录 10 秒，角色就用他的声音说话（要先装好并启动 GPT-SoVITS）
         self.clone_audio = ""
@@ -1970,10 +1973,18 @@ class SettingsWindow(QWidget):
 
     def _import_voices(self):
         from . import readiness
+        from .gsv_voices import voices_folder
 
-        f, _ = QFileDialog.getOpenFileName(self, "选下载好的声音包", "", "声音包 (*.zip)")
-        if f:
-            self._run_get(self.get_voices, lambda say: (say("正在解压声音包…"), readiness.import_voice_zip(Path(f))), "声音包放好了，可以选了")
+        f, _ = QFileDialog.getOpenFileName(self, "选声音包", "", "声音包 (*.zip)")
+        if not f:
+            return
+        try:
+            readiness.import_voice_zip(Path(f), voices_folder(self._gsv_cfg()))
+        except Exception as e:  # noqa: BLE001
+            self._set_status(f"声音包没放进去：{e}", warn=True)
+            return
+        self._fill_gsv(self.cb_gsv.currentData() or "")
+        self._set_status("声音包放好了，可以选了")
 
     def _pull_model(self):
         from . import readiness
@@ -2025,11 +2036,11 @@ class SettingsWindow(QWidget):
             return f"声音引擎还没装好：{r['tts'][eng]}"
         if eng == "gptsovits" and (eng != st.get("tts.engine") or gsv != (old_voice.get("gsv_voice") or "")):
             if gsv and gsv not in self.gsv_usable:
-                return "选的声音还没下载，换一个，或者先放声音包"
+                return "选的声音缺文件，用不了，换一个"
             if not gsv:
                 from .voice_clone import check
 
-                why = check(self._voice_cfg()[1]) if self.clone_audio else "还没有录音。录一段，或者在“声音”里选女声、男声"
+                why = check(self._voice_cfg()[1]) if self.clone_audio else "还没有录音。录一段，或者在“声音”里选一个自带的"
                 if why:
                     return why
         if self.t_nogpu.isChecked():
@@ -2085,8 +2096,6 @@ class SettingsWindow(QWidget):
         self.cb_gsv.setCurrentIndex(max(self.cb_gsv.findData(current or ""), 0))
         self.cb_gsv.blockSignals(False)
         self.gsv_usable = [v["id"] for v in voices if not v["problem"]]
-        missing = [v["name"] for v in voices if v["problem"] and v.get("builtin")]
-        self.get_voices.show_problem(f"{'、'.join(missing)} 还没有声音文件：到发布页下载 ZeroPal-voices.zip，再点右边选它" if missing else "")
         self._gsv_vis()
 
     def _open_gsv_dir(self):

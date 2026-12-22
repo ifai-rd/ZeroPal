@@ -137,10 +137,10 @@ streaming = true
 sample_steps = 8
 # 这段时间（本机时间）不用 GPT-SoVITS，改用 Kokoro，显卡留给别的程序。留空 = 不限制
 quiet_hours = ""
-# 用自己的录音时切回的通用底模（GPT-SoVITS 自带的，填它在你电脑上的路径）。留空 = 不切换
+# 自带的声音和你自己的录音都用通用底模来念。留空 = 用 GPT-SoVITS 自带的；想换别的底模才填路径
 base_gpt_weights = ""
 base_sovits_weights = ""
-# 声音包（每个声音一对权重 + 参考录音）放这里，一个包一个文件夹，里面写 voices.json。
+# 你自己的声音包（参考录音，可以再带一对训练好的权重）放这里，一个包一个文件夹，里面写 voices.json。
 # 每个角色在设置页“声音”里挑一个；选了声音包就不用上面的全局权重和自己的录音
 voices_dir = "my_voices/gsv"
 

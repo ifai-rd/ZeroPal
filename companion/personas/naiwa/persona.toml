@@ -1,6 +1,6 @@
 # 角色：奶蛙（一只会飞的小怪物蛙，陪旅行者出去冒险）
 # 用法：config.toml 的 [persona] name 改成 "naiwa"，或者在设置页“角色”里选它。
-# 形象用精细模型 Yolumo（没装模型包时用简单形象）；声音引擎选 GPT-SoVITS 时用 男声，选别的引擎时用下面 [voice] 里写的。
+# 形象用精细模型 Yolumo（没装模型包时用简单形象）；声音引擎选 GPT-SoVITS 时用老柯，选别的引擎时用下面 [voice] 里写的。
 
 name = "奶蛙"
 player_call = "旅行者"
@@ -44,10 +44,10 @@ wing = [0.90, 0.95, 0.70]
 accent = [0.45, 0.75, 0.35]
 
 [voice]
-kokoro_voice = "zf_003"
+kokoro_voice = "zm_014"     # 低沉的男声
 speed = 1.0
 piper_model = ""
-gsv_voice = "voice_m"
+gsv_voice = "laoke"
 
 [avatar]
 file = "avatar.svg"

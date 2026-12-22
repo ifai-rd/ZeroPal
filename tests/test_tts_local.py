@@ -25,6 +25,6 @@ with tempfile.TemporaryDirectory() as d:
     for v in ("zf_001", "zf_003", "zm_020", "af_sol"):
         (snap / "voices" / f"{v}.pt").write_bytes(b"")
     assert tts.kokoro_local_dir() == snap
-    assert tts.kokoro_voices() == ["zf_001", "zf_003"]  # 只列本机有的女声
+    assert tts.kokoro_voices() == ["zf_001", "zf_003", "zm_020"]  # 只列本机有的中文声音，女声在前
 
 print("test_tts_local OK")

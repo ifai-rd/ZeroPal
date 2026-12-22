@@ -17,6 +17,11 @@ class Fake(BaseHTTPRequestHandler):
         name = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["model"]
         self.send_response(200); self.end_headers()
         rows = [{"status": "pulling", "total": 3_000_000_000, "completed": i * 30_000_000} for i in range(1, 101)] + [{"status": "success"}]
+        if name == "retry":   # 一直发状态行、字节不动：也要告诉玩家还在等
+            import time
+            for _ in range(34):
+                self.wfile.write(b'{"status":"pulling manifest"}\n'); self.wfile.flush(); time.sleep(0.5)
+            return
         for r in ({"bad": [{"error": "file does not exist"}], "fakeip": [{"error": "dial tcp: non-public address 198.18.0.5"}]}.get(name, rows)):
             self.wfile.write((json.dumps(r) + "\n").encode())
 
@@ -42,4 +47,7 @@ if __name__ == "__main__":
         assert out.count("%") <= 22, "进度别刷屏"
         assert "ERR=[file does not exist]" in run("bad", srv.server_port)
         assert "198.18" in run("fakeip", srv.server_port)
+        out = run("retry", srv.server_port)
+        assert "15 秒没有新进度" in out or "16 秒没有新进度" in out, out
+        assert "下载中断了" in out
         print("ok")
