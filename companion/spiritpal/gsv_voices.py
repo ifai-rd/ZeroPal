@@ -34,7 +34,8 @@ def all_voices(cfg: dict | None = None) -> list[dict]:
 
     mine = load_voices(voices_folder(cfg))
     have = {v["id"] for v in mine}
-    builtin = [v for v in load_voices(APP_DIR / BUILTIN_DIR) if v["id"] not in have]
+    # 覆盖更新会留下旧版的声音文件夹，缺文件的不列出来
+    builtin = [v for v in load_voices(APP_DIR / BUILTIN_DIR) if v["id"] not in have and not v["problem"]]
     for v in builtin:
         v["builtin"] = True
     return builtin + mine

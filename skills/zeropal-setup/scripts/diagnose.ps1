@@ -117,6 +117,10 @@ $ready = [bool]($logAll | Where-Object { $_ -match "准备就绪" })
 $linked = [bool]($logAll | Where-Object { $_ -match "已连上游戏" })
 Say "陪伴程序在运行" ($(if (-not $comp -and -not $os) { $NA } elseif (-not $comp) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
 $local = Join-Path $Root "companion\config.local.toml"
+$eng = [regex]::Match($(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" }), '(?m)^\s*engine\s*=\s*"(kokoro|gptsovits|sapi|piper|none)"').Groups[1].Value
+Say "声音引擎" ($(if ($eng) { $eng } else { "kokoro（默认）" }))
+$gsv = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem $_.Root -Directory -Filter "GPT-SoVITS*" -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName })
+Say "GPT-SoVITS" ($(if ($gsv) { "已有：" + ($gsv -join "；") } else { "各盘根目录没找到（可选，不装也能用）" }))
 Say "本地配置" ($(if (Test-Path $local) { "有 config.local.toml" } else { "无（全部默认）" }))
 $model = "qwen3.5:4b"
 foreach ($f in @((Join-Path $Root "companion\config.toml"), $local)) {

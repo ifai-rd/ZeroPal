@@ -50,11 +50,13 @@
 
 **可选：更像真人的声音。** 装好并能用以后再提一句：“想要更像真人的声音，可以再装 GPT-SoVITS，约 8GB。”玩家想要再照 [skills/zeropal-setup/SKILL.md](skills/zeropal-setup/SKILL.md) 的“GPT-SoVITS 声音”装。自带的一男一女两个声音已经在项目里；不装就用默认声音，什么都不影响。
 
+**你在沙盒里运行时**（写不了游戏文件夹、启动不了程序）：不要反复重试，把那一步的命令给玩家，请他自己运行；`-Step mod` 可以换成双击 `install_mod.bat`，启动就是双击 `companion\start.bat`。启动后日志说“写不了游戏文件夹”，照 [docs/排错.md](docs/排错.md) 修一下文件夹权限。
+
 没亲眼看到第 6 步的结果，就告诉玩家“程序装好了，还差进游戏确认”，不要说全部成功。
 
 ## 更新到新版
 
-先请玩家退出游戏和陪伴程序。新 ZIP 解压到临时文件夹，再用 `robocopy <新文件夹> <原文件夹> /E` 覆盖过去（**不要加 `/MIR`、`/PURGE`**，会删掉她的记忆和玩家的设置；robocopy 退出码 0～7 都算成功），然后运行 `-Step mod`、`-Step companion`，再启动。
+先请玩家退出游戏和陪伴程序。新 ZIP 解压到临时文件夹，再用 `robocopy <新文件夹> <原文件夹> /E` 覆盖过去（**不要加 `/MIR`、`/PURGE`**，会删掉她的记忆和玩家的设置；robocopy 退出码 0～7 都算成功；想核对文件时跳过 `companion\.venv`，那里有几万个文件），然后运行 `-Step mod`、`-Step companion`，再启动。
 
 ## 出问题时
 

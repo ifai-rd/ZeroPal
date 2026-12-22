@@ -38,7 +38,36 @@ def test_half_weights():
     assert "SoVITS" in gv.problem({**v, "gpt_weights": __file__})   # 只写了一半：说清楚缺哪个
 
 
+def test_leftover_and_locked(tmp=None):
+    import logging
+    import tempfile
+    from spiritpal import config, game_link
+    root = Path(tempfile.mkdtemp())
+    (root / "voices/old").mkdir(parents=True)
+    (root / "voices/old/voices.json").write_text('{"voices":[{"id":"old","ref_audio":"r.wav","ref_text":"x"}]}')
+    keep, config.APP_DIR = config.APP_DIR, root
+    try:
+        assert gv.all_voices({}) == []                       # 旧版留下的空壳不列出来
+    finally:
+        config.APP_DIR = keep
+    msgs = []
+    h = logging.Handler()
+    h.emit = lambda r: msgs.append(r.getMessage())
+    game_link.log.addHandler(h)
+    real = game_link.GameLink._write_atomic
+
+    def deny(self, text):
+        raise PermissionError(13, "Permission denied")
+    game_link.GameLink._write_atomic = deny
+    try:
+        assert not game_link.GameLink(root).ok               # 写不了游戏文件夹：不崩，说清怎么修
+    finally:
+        game_link.GameLink._write_atomic = real
+    assert "icacls" in msgs[0]
+
+
 if __name__ == "__main__":
+    test_leftover_and_locked()
     test_files()
     test_personas()
     test_half_weights()

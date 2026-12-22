@@ -195,7 +195,8 @@ if ($build -ge 19041 -and [Environment]::Is64BitOperatingSystem) { Ok "系统" (
 elseif ($build -gt 0) { Bad "系统" ("{0}（{1}）：需要 64 位 Windows 10 2004 以上或 Windows 11" -f $os.Caption, $build) }
 
 $ramGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-if ($ramGb -ge 16) { Ok "内存" "$ramGb GB" }
+if (-not $ramGb) { Warn "内存" "查不到（权限不够）" }
+elseif ($ramGb -ge 16) { Ok "内存" "$ramGb GB" }
 elseif ($ramGb -ge 12) { Warn "内存" "$ramGb GB：能用，开着游戏再跑语音会有点紧，别同时开太多浏览器标签" }
 else { Bad "内存" "$ramGb GB：太少了，游戏本身就要 16GB" }
 
@@ -347,6 +348,7 @@ if (-not $ue4ss -and $Yes) {
     if (-not $ue4ss) { Write-Host "还是没找到 $exeDir\dwmapi.dll 和 ue4ss\Mods。先跳过 mod，装好后双击 install_mod.bat 就行。" -ForegroundColor Yellow }
 }
 if ($ue4ss -and (Ask "把零伴 mod 装进游戏吗（复制 mod 和精细模型包，改 mods.txt 启用它）")) {
+    $global:LASTEXITCODE = 1   # 子脚本没启动起来（比如被沙盒拦了）也算失败
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root "install_mod.ps1") -GameDir $GameDir
     if ($LASTEXITCODE) { $Failed.Add("游戏内 mod 没装好，看上面 install_mod.ps1 的提示") | Out-Null }
 }
@@ -418,6 +420,7 @@ Title "第 5 步：装陪伴程序的依赖并检查"
 $env:SPIRITPAL_MODEL = $(if ($want) { $want } else { "none" })
 $env:SPIRITPAL_NO_PAUSE = "1"
 $bat = "`"$(Join-Path $Companion 'setup.bat')`""
+$global:LASTEXITCODE = 1
 if ($Yes) { & cmd /c $bat 2>&1 | ForEach-Object { if ("$_" -notmatch "RemoteException$") { Write-Host "$_" } } } else { & cmd /c $bat }   # -Yes 时逐行转一遍，install-log.txt 里才看得到进度
 if (-not (Test-Path $venv)) { $Failed.Add("陪伴程序的依赖没装好，看上面 setup.bat 的提示") | Out-Null }
 elseif ($LASTEXITCODE -eq 1) { $Failed.Add("有依赖没装上，看上面 pip 的报错；再运行一次 -Step companion 会接着装") | Out-Null }
@@ -426,6 +429,7 @@ elseif ($LASTEXITCODE) { $Todo.Add("环境检查有没过的项，看上面 [✗
 if ((Doing "voice") -and (Test-Path $venv) -and (Ask "现在把语音识别和语音合成的模型下好吗（约 1.5GB，不下的话第一次启动时再下）")) {
     Title "第 6 步：下载语音模型"
     Push-Location $Companion
+    $global:LASTEXITCODE = 1
     if ($Yes) { & $venv -u -m spiritpal --prepare 2>&1 | ForEach-Object { if ("$_" -notmatch "RemoteException$") { Write-Host "$_" } } } else { & $venv -m spiritpal --prepare }
     if ($LASTEXITCODE) { $Failed.Add("语音模型没下完：再运行一次 -Step voice 会接着下") | Out-Null }
     Pop-Location
