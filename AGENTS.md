@@ -19,7 +19,7 @@
 
 所有命令都在仓库根目录、用 PowerShell 运行。
 
-1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 100MB）：
+1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 55MB）：
    ```powershell
    Invoke-WebRequest https://github.com/ifai-rd/ZeroPal/archive/refs/heads/main.zip -OutFile D:\zeropal.zip -UseBasicParsing
    Expand-Archive D:\zeropal.zip D:\ ; Rename-Item D:\ZeroPal-main ZeroPal ; Set-Location D:\ZeroPal
