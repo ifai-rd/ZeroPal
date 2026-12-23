@@ -352,11 +352,15 @@ elseif ($isNvidia) { Warn "显卡" ("{0}，显存 {1} GB：偏小，见下面的
 else { Warn "显卡" ("{0}：不是 N 卡或没装 N 卡驱动，本地大模型只能用 CPU 跑" -f $gpuName) }
 
 $drive = (Get-Item $Root).PSDrive
+if ($Step -eq "model") {   # 大模型下到 Ollama 的文件夹，不一定和零伴同一个盘
+    $od = Get-PSDrive ([IO.Path]::GetPathRoot($(if ($env:OLLAMA_MODELS) { $env:OLLAMA_MODELS } else { $HOME })).Substring(0, 1)) -ErrorAction SilentlyContinue
+    if ($od) { $drive = $od }
+}
 $freeGb = [math]::Round($drive.Free / 1GB, 1)
 # 只做一步就只看那一步要多少；已经装过（有 .venv）的只提醒，不拦
-$needGb = @{ all = 12; mod = 1; model = 8; companion = 4; voice = 3 }[$Step]
+$needGb = @{ all = 12; mod = 1; model = $(if ($Model -eq "none") { 0 } elseif (Get-Command ollama -ErrorAction SilentlyContinue) { 5 } else { 10 }); companion = 4; voice = 3 }[$Step]
 if ($freeGb -ge $needGb) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 {2}GB）" -f $drive.Name, $freeGb, $(if ($Step -eq "all") { 10 } else { $needGb })) }
-elseif ($freeGb -ge 1 -and (Test-Path (Join-Path $Companion ".venv\Scripts\python.exe"))) { Warn "硬盘" ("{0}: 盘只剩 {1} GB：已经装过，更新够用；要下新的大模型就先腾点地方" -f $drive.Name, $freeGb) }
+elseif ($Step -ne "model" -and $freeGb -ge 1 -and (Test-Path (Join-Path $Companion ".venv\Scripts\python.exe"))) { Warn "硬盘" ("{0}: 盘只剩 {1} GB：已经装过，更新够用；要下新的大模型就先腾点地方" -f $drive.Name, $freeGb) }
 elseif ($Step -ne "all") { Bad "硬盘" ("{0}: 盘只剩 {1} GB，这一步要留约 {2}GB" -f $drive.Name, $freeGb, $needGb) }
 else { Bad "硬盘" ("{0}: 盘只剩 {1} GB，要用约 10GB（大模型约 3～6GB、语音模型约 1.5GB、Python 依赖约 2GB）" -f $drive.Name, $freeGb) }
 $sysFree = [math]::Round((Get-PSDrive C -ErrorAction SilentlyContinue).Free / 1GB, 1)

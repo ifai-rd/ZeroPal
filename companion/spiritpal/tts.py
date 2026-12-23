@@ -293,6 +293,7 @@ def _kill_with_us(proc):
         return None
 
 
+GSV_LOG = Path(__file__).resolve().parent.parent / "gsv_server.log"   # GPT-SoVITS 服务自己打的字
 PID_FILE = Path(tempfile.gettempdir()) / "spiritpal_gptsovits.pid"
 # GPT-SoVITS 服务同一时间只挂一套权重，陪伴程序和设置页“试听”共用一个服务。谁切了权重就记在这里，
 # 合成前对一下：实测设置页试听切到“麦花的”，陪伴程序接着两句还是麦花的声音，重启才恢复
@@ -559,8 +560,13 @@ class GptSovitsTTS(TTS):
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         if os.name == "nt":
             flags |= 0x00000004   # CREATE_SUSPENDED：放进作业对象后再跑（见 _kill_with_us）
-        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, shell=isinstance(cmd, str), creationflags=flags, start_new_session=os.name != "nt",
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            out = open(GSV_LOG, "wb")   # 它起不来时只有这里看得到原因；每次启动重新写
+        except OSError:
+            out = open(os.devnull, "wb")
+        with out:
+            self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, shell=isinstance(cmd, str), creationflags=flags, start_new_session=os.name != "nt",
+                                         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
         import atexit
 
         atexit.register(self.stop_server)
@@ -585,7 +591,7 @@ class GptSovitsTTS(TTS):
                 break
             time.sleep(1)
         self.stop_server()
-        raise RuntimeError("GPT-SoVITS 服务没能启动起来（看看 launch 脚本能不能单独运行）")
+        raise RuntimeError("GPT-SoVITS 服务没能启动起来，原因看 companion\\gsv_server.log 最后几行")
 
     def _adopt_orphan(self):
         """服务已经开着：如果是上次陪伴程序拉起、没关掉的那个（记过 pid），这次接手，退出时一起关。

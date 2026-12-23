@@ -121,6 +121,8 @@ $local = Join-Path $Root "companion\config.local.toml"
 $eng = [regex]::Match($(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" }), '(?m)^\s*engine\s*=\s*"(kokoro|gptsovits|sapi|piper|none)"').Groups[1].Value
 Say "声音引擎" ($(if ($eng) { $eng } else { "kokoro（默认）" }))
 $gsv = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem $_.Root -Directory -Filter "GPT-SoVITS*" -ErrorAction SilentlyContinue } | Where-Object { Test-Path (Join-Path $_.FullName "api_v2.py") } | ForEach-Object { $_.FullName })
+$gdir = [regex]::Match($(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" }), "(?m)^\s*dir\s*=\s*[`"']([^`"']+)[`"']").Groups[1].Value.Replace('\\', '\')   # 设置里选的文件夹
+if ($gdir -and (Test-Path (Join-Path $gdir "api_v2.py")) -and $gsv -notcontains $gdir) { $gsv = @($gdir) + $gsv }
 Say "GPT-SoVITS" ($(if ($gsv) { "已有：" + ($gsv -join "；") } else { "各盘根目录没找到（可选，不装也能用）" }))
 Say "本地配置" ($(if (Test-Path $local) { "有 config.local.toml" } else { "无（全部默认）" }))
 $model = "qwen3.5:4b"
@@ -164,6 +166,11 @@ if ($ol) {
 }
 $cLog = Tail (Join-Path $Root "companion\spiritpal.log") 400 | Where-Object { $_ -match "ERROR|WARNING|失败|错误|Traceback" -and $_ -notmatch "trust_remote_code" } | Select-Object -Last 8
 if ($cLog) { Write-Host "陪伴程序最近的报错："; $cLog | ForEach-Object { Write-Host "  $_" } }
+if ($eng -eq "gptsovits") {
+    if (-not $gsv) { Write-Host "声音选了 GPT-SoVITS，但没找到它：重新装，或在设置页“声音”里点“已经装过，选文件夹”。这期间用默认声音说话" }
+    $gLog = Join-Path $Root "companion\gsv_server.log"
+    if (($cLog -match "GPT-SoVITS|gptsovits") -and (Test-Path $gLog)) { Write-Host "GPT-SoVITS 服务最后几行（companion\gsv_server.log）："; Get-Content $gLog -Tail 8 -Encoding Default | ForEach-Object { Write-Host "  $_" } }
+}
 
 Write-Host "`n== 建议的大模型 =="
 $vr = $Info["vram_total_mb"]

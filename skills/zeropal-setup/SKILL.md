@@ -62,7 +62,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\
 ```
 
-`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。下载断了会自动换源，重跑同一条会接着下。装好会自动把声音引擎换成 GPT-SoVITS，各角色用自己的默认声音。下载久，放后台。以后它启动失败，程序会自动退回 Kokoro。
+`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。下载断了会自动换源，重跑同一条会接着下。装好会自动把声音引擎换成 GPT-SoVITS，各角色用自己的默认声音。下载久，放后台。以后它启动失败，程序会自动退回 Kokoro，原因照 [docs/排错.md](../../docs/排错.md) 的“GPT-SoVITS 装了，说话还是默认声音”查。
 
 命令显示“声音引擎已换成 GPT-SoVITS”就算装好，到此为止：不要自己启动服务试听（在沙盒里起不来）。请玩家打开陪伴程序听一句，或在设置页“声音”里点试听。
 

@@ -14,6 +14,7 @@ install-report.txt
 install-log.txt
 companion/models/
 companion/npu_llm.log
+companion/gsv_server.log
 companion/deleted_personas/
 companion/voices/*/*.ckpt
 companion/voices/*/*.pth
