@@ -4,3 +4,4 @@ numpy
 pillow
 scipy
 trimesh
+PySide6-Essentials

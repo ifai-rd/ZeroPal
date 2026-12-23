@@ -12,7 +12,13 @@ jobs:
   test:
     # 默认用 GitHub 自带的机器。仓库变量 CI_RUNNER 填了标签，就改用那台机器；公开仓库前要删掉这个变量，并注销那台机器。
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    container: python:3.12-bookworm
+    container:
+      image: python:3.12-trixie   # PySide6 的 Arm64 包要 glibc 2.39，bookworm 太旧
+      volumes:
+        - ci-cache:/cache
+      options: --init
+    env:
+      PIP_CACHE_DIR: /cache/pip
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
