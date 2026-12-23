@@ -65,3 +65,20 @@ exit $LASTEXITCODE
         code, out = run("-Broken")
         assert code == 1 and "不影响使用" in out, out
     print("建、更新、删了不重建、找回、失败提示 ok")
+
+# AI 助手找得到：诊断会报图标在不在，安装脚本有单独一步，AI 说明和排错里写了
+diag = read("skills/zeropal-setup/scripts/diagnose.ps1")
+assert 'Say "快捷方式"' in diag and "-Step shortcut" in diag
+assert "| `shortcut` |" in read("AGENTS.md") and "create_shortcut.bat" in read("AGENTS.md")
+assert "-Step shortcut" in read("docs/排错.md")
+if pwsh:
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t, "zp")
+        shutil.copytree(ROOT / "tools/install", root / "tools/install")
+        (root / "companion").mkdir()
+        # Linux 上没有 WScript.Shell，正好当作沙盒里建不成：要说清楚请玩家做什么
+        r = subprocess.run([pwsh, "-NoProfile", "-File", str(root / "tools/install/install.ps1"), "-Yes", "-Step", "shortcut"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=120)
+        assert r.returncode == 2 and "RESULT: need_user" in r.stdout and "create_shortcut.bat" in r.stdout, r.stdout + r.stderr
+        assert "体检" not in r.stdout, r.stdout
+print("AI 助手能查到、能重建 ok")

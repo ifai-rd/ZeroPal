@@ -3,14 +3,14 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\install.ps1 [-CheckOnly] [-GameDir "D:\...\PBZ"] [-Yes] [-Step 哪一步]
 # 给 AI 助手和脚本用（全程不停下来问）：
 #   -Yes           每一步都当作同意，不等按键。要先征得玩家同意再用
-#   -Step          只做一步：mod（UE4SS、游戏内 mod、模型包）/ model（Ollama 和大模型）/ companion（Python 和依赖）/ voice（提前下好语音模型）。不写 = 全部
+#   -Step          只做一步：mod（UE4SS、游戏内 mod、模型包）/ model（Ollama 和大模型）/ companion（Python 和依赖）/ voice（提前下好语音模型）/ shortcut（重新建桌面图标，几秒钟；装 companion 时会自动建）。不写 = 全部
 #   -Model         指定大模型，比如 qwen3.5:2b；none = 省显卡模式。不写 = 按显卡推荐
 #   -UE4SSZip      自己下载好的 UE4SS 压缩包路径（连不上 GitHub 时用）
 #   -Force         体检有不满足的项也继续
 #   退出码：0 = 好了；1 = 出错；2 = 要玩家先做一件事（看最后的「还差」）。过程同时记在 install-log.txt
 # 体检结果会存到仓库根目录的 install-report.txt，求助时把它发给别人（里面没有密码、账号这类东西）。
 param([switch]$CheckOnly, [string]$GameDir = "", [switch]$Yes,
-      [ValidateSet("all", "mod", "model", "companion", "voice")][string]$Step = "all",
+      [ValidateSet("all", "mod", "model", "companion", "voice", "shortcut")][string]$Step = "all",
       [string]$Model = "", [string]$UE4SSZip = "", [switch]$Force)
 $ErrorActionPreference = "Continue"
 # 从 PowerShell 7 里启动 5.1 时会带来 7 的模块路径，Get-CimInstance 这些命令就找不到：换回系统自己的
@@ -320,6 +320,12 @@ function Install-UE4SS($exeDir, $zip) {
 
 # ================================================================== 1. 体检
 if ($Yes -and -not $CheckOnly) { try { Start-Transcript -Path (Join-Path $Root "install-log.txt") -Append -Force | Out-Null } catch {} }
+if ($Step -eq "shortcut" -and -not $CheckOnly) {   # 只建图标，用不着体检
+    $global:LASTEXITCODE = 0
+    & (Join-Path $PSScriptRoot "shortcut.ps1") -Force
+    if ($LASTEXITCODE) { $Todo.Add("桌面图标没建成，多半是 AI 助手的沙盒不让写桌面：请玩家双击零伴文件夹里的 create_shortcut.bat") | Out-Null }
+    Finish
+}
 Title "第 1 步：电脑体检（只看不改）"
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
 $build = [int]($os.BuildNumber)

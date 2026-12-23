@@ -77,6 +77,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 | `model` | Ollama 和大模型（按显存自动挑） | 约 2GB + 3～7GB | 10～30 分钟 |
 | `companion` | Python 3.12 和依赖 | 约 2GB | 5～15 分钟 |
 | `voice` | 听和说用的语音模型 | 约 1.5GB | 3～10 分钟 |
+| `shortcut` | 桌面图标和开始菜单入口。装 `companion` 时会自动建，不用另外运行；图标丢了、挪了文件夹才用它重建 | 不用下载 | 几秒 |
 
 - 最后一行 `RESULT: ok`（退出码 0）是好了，`error`（1）是出错，`need_user`（2）是要玩家先做一件事，事情写在上面几行。
 - 后三条可能超过你的命令时限：放后台运行，隔一会儿看 `install-log.txt` 最后几行。断了就重跑同一条，会接着来。
@@ -94,7 +95,7 @@ Start-Process companion\start.bat
 
 **第 6 步：请玩家进游戏确认。** 显示模式选“无边框窗口”，读档，几秒后精灵会飞到身边；按住 `` ` `` 键（Esc 下面）说句话。再诊断一次，“游戏内mod”那行是“正在运行”，“陪伴程序在运行”那行是“在运行，准备就绪，连上过游戏”，才算装好。
 
-**做完告诉玩家：** 装了什么、用的哪个大模型、以后怎么开始玩（双击桌面上的“零伴 ZeroPal”图标，再开游戏）、想改设置在开始菜单里打开“零伴设置”。桌面上没有图标（沙盒里建不了），就请玩家双击 `create_shortcut.bat`。最后可以提一句：想要更像真人的声音，可以再装 [GPT-SoVITS](docs/配置说明.md#gpt-sovits推荐)。
+**做完告诉玩家：** 装了什么、用的哪个大模型、以后怎么开始玩（双击桌面上的“零伴 ZeroPal”图标，再开游戏）、想改设置在开始菜单里打开“零伴设置”。图标在不在，看诊断的“快捷方式”那行；没有就运行 `-Step shortcut`，沙盒不让写桌面就请玩家双击 `create_shortcut.bat`。最后可以提一句：想要更像真人的声音，可以再装 [GPT-SoVITS](docs/配置说明.md#gpt-sovits推荐)。
 
 ## 5. 出问题时
 
