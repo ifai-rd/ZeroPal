@@ -131,7 +131,7 @@ function Get-Model($exe, $name, $base = "http://127.0.0.1:11434") {
         $body = [Text.Encoding]::UTF8.GetBytes((@{ model = $name } | ConvertTo-Json -Compress))
         $s = $req.GetRequestStream(); $s.Write($body, 0, $body.Length); $s.Close()
         $rd = New-Object IO.StreamReader($req.GetResponse().GetResponseStream())
-        $last = -5; $bytes = 0; $seen = Get-Date; $said = 15   # 按「字节多久没增加」计时：Ollama 重试时每秒都发状态行，不能算有进展
+        $last = -5; $layer = ""; $bytes = 0; $seen = Get-Date; $said = 15   # 按「字节多久没增加」计时：Ollama 重试时每秒都发状态行，不能算有进展
         $t = $rd.ReadLineAsync()
         while ($true) {
             $got = $t.Wait(1000)
@@ -148,6 +148,7 @@ function Get-Model($exe, $name, $base = "http://127.0.0.1:11434") {
             if ($d.status -eq "success") { Write-Host "大模型 $name 下载好了" -ForegroundColor Green; return "" }
             if ($d.completed -and $d.completed -ne $bytes) { $bytes = $d.completed; $seen = Get-Date; $said = 15 }
             if ($d.total -gt 1e8 -and $d.completed) {
+                if ("$($d.digest)" -ne $layer) { $layer = "$($d.digest)"; $last = -5 }   # 模型分几块下，每块各算各的进度
                 $pct = [int][math]::Floor(100 * $d.completed / $d.total)
                 if ($pct -ge $last + 5) { $last = $pct; Write-Host ("下载 {0}：{1}%（{2:N1} / {3:N1} GB）" -f $name, $pct, ($d.completed / 1e9), ($d.total / 1e9)) }
             }
@@ -352,7 +353,11 @@ else { Warn "显卡" ("{0}：不是 N 卡或没装 N 卡驱动，本地大模型
 
 $drive = (Get-Item $Root).PSDrive
 $freeGb = [math]::Round($drive.Free / 1GB, 1)
-if ($freeGb -ge 12) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 10GB）" -f $drive.Name, $freeGb) }
+# 只做一步就只看那一步要多少；已经装过（有 .venv）的只提醒，不拦
+$needGb = @{ all = 12; mod = 1; model = 8; companion = 4; voice = 3 }[$Step]
+if ($freeGb -ge $needGb) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 {2}GB）" -f $drive.Name, $freeGb, $(if ($Step -eq "all") { 10 } else { $needGb })) }
+elseif ($freeGb -ge 1 -and (Test-Path (Join-Path $Companion ".venv\Scripts\python.exe"))) { Warn "硬盘" ("{0}: 盘只剩 {1} GB：已经装过，更新够用；要下新的大模型就先腾点地方" -f $drive.Name, $freeGb) }
+elseif ($Step -ne "all") { Bad "硬盘" ("{0}: 盘只剩 {1} GB，这一步要留约 {2}GB" -f $drive.Name, $freeGb, $needGb) }
 else { Bad "硬盘" ("{0}: 盘只剩 {1} GB，要用约 10GB（大模型约 3～6GB、语音模型约 1.5GB、Python 依赖约 2GB）" -f $drive.Name, $freeGb) }
 $sysFree = [math]::Round((Get-PSDrive C -ErrorAction SilentlyContinue).Free / 1GB, 1)
 if ($drive.Name -ne "C" -and $sysFree -lt 8) { Warn "C 盘" "只剩 $sysFree GB：大模型和语音模型默认下载到 C 盘的用户文件夹" }

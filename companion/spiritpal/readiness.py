@@ -23,7 +23,7 @@ from .config import APP_DIR
 GSV_REPO = "lj1995/GPT-SoVITS-windows-package"
 GSV_FILE = "GPT-SoVITS-v2pro-20250604.7z"      # 官方 Windows 整合包，自带 Python 环境和底模
 GSV_SHA256 = "bd60d0796553ff05d8568136e199c13e0dc22ebe2ed24273134e34ed6f215cd6"
-# 魔搭上的同一个文件（校验码一样），HuggingFace 和 hf-mirror 都下不动时换它
+# 魔搭上的同一个文件（校验码一样），国内比 HuggingFace 和 hf-mirror 快得多
 GSV_MODELSCOPE = f"https://www.modelscope.cn/models/FlowerCry/gpt-sovits-7z-pacakges/resolve/master/{GSV_FILE}"
 GSV_NEED_GB = 25                                # 压缩包约 8 GB + 解压后约 11 GB，留点余量
 OLLAMA_URL = "https://ollama.com/download"
@@ -225,6 +225,26 @@ def download(url: str | list[str], dest: Path, say, sha256: str = "") -> Path:
     return dest
 
 
+def fastest_first(urls: list[str], seconds: float = 4.0) -> list[str]:
+    """每个地址试几秒，快的排前面；连不上的放最后。"""
+    import httpx
+
+    def speed(u: str) -> float:
+        got, t0 = 0, time.time()
+        try:
+            with httpx.stream("GET", u, headers={"Range": "bytes=0-33554431"}, follow_redirects=True, timeout=httpx.Timeout(seconds, connect=seconds)) as r:
+                r.raise_for_status()
+                for chunk in r.iter_bytes(1 << 16):
+                    got += len(chunk)
+                    if time.time() - t0 > seconds:
+                        break
+        except httpx.HTTPError:
+            pass
+        return got / max(0.05, time.time() - t0)
+
+    return sorted(urls, key=speed, reverse=True)
+
+
 def install_kokoro(say) -> None:
     from .config import ensure_hf_mirror
     from .tts import KOKORO_REPO
@@ -244,16 +264,17 @@ def install_kokoro(say) -> None:
 
 def install_gsv(parent: Path, say) -> str:
     """下载官方整合包并解压到 parent，返回装好的文件夹。"""
-    from .config import ensure_hf_mirror
-
     parent.mkdir(parents=True, exist_ok=True)
     pack = parent / GSV_FILE
     if not pack.exists():
         free = shutil.disk_usage(parent).free
         if free < GSV_NEED_GB * 1e9:
             raise RuntimeError(f"{parent} 只剩 {_gb(free)}，要留出 {GSV_NEED_GB} GB，换个盘再装")
-        base = (ensure_hf_mirror() or "https://huggingface.co").rstrip("/")
-        download([f"{base}/{GSV_REPO}/resolve/main/{GSV_FILE}", GSV_MODELSCOPE], pack, say, GSV_SHA256)
+        say("正在试哪个下载源快…")
+        bases = dict.fromkeys(b.rstrip("/") for b in (os.environ.get("HF_ENDPOINT", ""), "https://huggingface.co", "https://hf-mirror.com") if b)
+        urls = fastest_first([GSV_MODELSCOPE] + [f"{b}/{GSV_REPO}/resolve/main/{GSV_FILE}" for b in bases])
+        say(f"从 {urlparse(urls[0]).hostname} 下载")
+        download(urls, pack, say, GSV_SHA256)
     say("正在解压，要几分钟…")
     cmds = []
     for p in (Path(os.environ.get("ProgramFiles", "")) / "7-Zip" / "7z.exe",):

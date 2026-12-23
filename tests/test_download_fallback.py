@@ -72,6 +72,7 @@ if __name__ == "__main__":
         from spiritpal import readiness as rd
 
         assert rd.GSV_FILE in rd.GSV_MODELSCOPE and len(rd.GSV_SHA256) == 64
+        assert rd.fastest_first([f"{b}/dead", f"{b}/slow", f"{b}/ok"], 1) == [f"{b}/ok", f"{b}/slow", f"{b}/dead"]
         rd.time.sleep, keep = (lambda s: None), rd.time.sleep
         said = []
         rd.download([f"{b}/cut", f"{b}/ok"], tmp / "g.7z", said.append, hashlib.sha256(DATA).hexdigest())
