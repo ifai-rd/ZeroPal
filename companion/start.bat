@@ -13,7 +13,6 @@ set "SPIRITPAL_FIXPERM=1"
 if not errorlevel 75 exit /b %errorlevel%
 if errorlevel 76 exit /b %errorlevel%
 echo 这个文件夹的权限被 AI 助手的沙盒改过，正在修，几秒就好……
-for %%i in ("%~dp0..") do set "ROOT=%%~fi"
-icacls "%ROOT%" /setintegritylevel "(OI)(CI)M" >nul
+for %%i in ("%~dp0.." "%~dp0.") do icacls "%%~fi" /setintegritylevel "(OI)(CI)M" >nul
 set "SPIRITPAL_FIXPERM="
 .venv\Scripts\python.exe -m spiritpal

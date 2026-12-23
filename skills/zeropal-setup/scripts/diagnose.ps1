@@ -119,8 +119,14 @@ if ($other) { Say "别处的零伴" ("也开着：" + ($other -join "；") + "�
 if ($other -and -not ($comp | Where-Object { "$($_.ExecutablePath)".StartsWith("$Root\", [StringComparison]::OrdinalIgnoreCase) })) { $comp = @() }   # 开着的都是别处的，这一份没开
 $logAll = Tail (Join-Path $Root "companion\spiritpal.log") 3000
 $ready = [bool]($logAll | Where-Object { $_ -match "准备就绪" })
+# 陪伴程序开着时一直锁着 spiritpal.lock 的第一个字节：看不到进程的沙盒里，靠读不读得出来判断
+$locked = $false
+$lock = Join-Path $Root "companion\spiritpal.lock"
+if (-not $os -and (Test-Path $lock)) {
+    try { $fs = [IO.File]::Open($lock, "Open", "Read", "ReadWrite"); try { [void]$fs.ReadByte() } finally { $fs.Dispose() } } catch { $locked = $true }
+}
 $linked = [bool]($logAll | Where-Object { $_ -match "已连上游戏" })
-Say "陪伴程序在运行" ($(if (-not $comp -and -not $os) { $NA } elseif (-not $comp) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
+Say "陪伴程序在运行" ($(if (-not $comp -and -not $locked) { "没有" } elseif ($ready) { "在运行，准备就绪" + $(if ($linked) { "，连上过游戏" } else { "，还没连上游戏" }) } else { "在运行，还在加载" }))
 $local = Join-Path $Root "companion\config.local.toml"
 $eng = [regex]::Match($(if (Test-Path $local) { Get-Content $local -Raw -Encoding UTF8 } else { "" }), '(?m)^\s*engine\s*=\s*"(kokoro|gptsovits|sapi|piper|none)"').Groups[1].Value
 Say "声音引擎" ($(if ($eng) { $eng } else { "kokoro（默认）" }))
@@ -190,10 +196,9 @@ if ($fix.model) { $Next.Add("$Installer -Step model") | Out-Null }
 if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
 if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
 if (-not $Next.Count) {
-    if (-not $comp -and $os) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
-    if (-not $comp -and -not $os) { $Next.Add("权限不够，看不到陪伴程序开没开：看 companion\spiritpal.log 最后几行的时间，或者直接问玩家") | Out-Null }
+    if (-not $comp -and -not $locked) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
     if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
-    if ($comp -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
+    if (($comp -or $locked) -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
 }
 $n = 0; $Next | ForEach-Object { $n++; Write-Host "$n. $_" }
 $Info["next"] = @($Next)
