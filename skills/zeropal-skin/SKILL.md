@@ -83,7 +83,7 @@ part wingR sphere wing -1 9 2   15 0 70   0.1 0.016 0.16 wingR upper hinge
 
 1. 文件名只用字母、数字、下划线、横线或中文，比如 `fox.skin`。不要和自带的重名（ayin、crane、lantern、sword、sparrow、cat）
 2. 复制到 `<游戏>\platform\steam\ue4ss\Mods\SpiritPal\runtime\skins\`（没有这个文件夹就建一个）
-3. 让玩家打开设置页面（`settings.bat`）→ 角色 → 形象 → 简单模型，点新出现的那个；或者在 `runtime\settings.txt` 里写两行：`BuddyAsset<Tab>none` 和 `Skin<Tab>fox`
+3. 让玩家打开零伴窗口（桌面图标，或 `companion\settings.bat`）→ 角色 → 形象 → 简单模型，点新出现的那个；或者在 `runtime\settings.txt` 里写两行：`BuddyAsset<Tab>none` 和 `Skin<Tab>fox`
 4. 游戏里 2 秒内换上。`runtime\spiritpal.log` 里会写 `换形象：fox` 和 `精灵已生成`；写的是 `换形象：ayin` 加“读取失败”就是名字或格式不对
 
 ## 规矩

@@ -68,7 +68,7 @@ if errorlevel 1 (
   exit /b 3
 )
 echo.
-echo 装好了！双击桌面上的“零伴 ZeroPal”启动（没有图标就双击 start.bat）；想换形象、声音、性格，启动后再双击一次图标，就是设置。
+echo 装好了！双击桌面上的“零伴 ZeroPal”，点“运行”就能启动，设置也在里面。没有图标就双击 settings.bat。
 if not defined SPIRITPAL_NO_PAUSE pause
 exit /b 0
 

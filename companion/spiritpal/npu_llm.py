@@ -378,7 +378,7 @@ def main(argv=None):
     try:
         engine = Engine(model, a.device)
     except Exception:  # noqa: BLE001
-        log.exception("NPU 大模型加载失败。可以在“零伴设置 → 灵智”改用本机（Ollama）。30 秒后关闭这个窗口")
+        log.exception("NPU 大模型加载失败。可以在“零伴窗口 → 灵智”改用本机（Ollama）。30 秒后关闭这个窗口")
         time.sleep(30)
         return 1
     srv = serve(engine, a.port)

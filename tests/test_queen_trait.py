@@ -27,9 +27,11 @@ def test_trait_in_settings():
     assert "主人" in compose_prompt("小鱼", "仆人", "本小姐", [QUEEN_TRAIT])
 
 
-def test_builtin_queen_keeps_rule():
-    p = load_persona("queen")
-    assert QUEEN_TRAIT in p.get("traits")
+def test_builtin_queen_off_by_default():
+    """12-23 起默认不要“女王性格”。勾上才要求叫主人。"""
+    assert QUEEN_TRAIT not in load_persona("queen").get("traits")
+    assert AddressRule.from_persona(load_persona("queen")) is None
+    p = _persona("queen", [QUEEN_TRAIT])
     r = AddressRule.from_persona(p)
     assert r and "主人" in r.required and "女王" in r.required
 
@@ -59,7 +61,7 @@ def test_brain_toggle_live():
     """设置页勾掉/勾上马上生效。"""
     from test_playtest_round2 import _sim_brain
     b, link, sent = _sim_brain(no_worker=True)
-    b.persona = _persona("queen")
+    b.persona = _persona("queen", [QUEEN_TRAIT])
     assert b.address() is not None
     b.persona.data["traits"] = ["毒舌"]
     assert b.address() is None and not b.on_strike()

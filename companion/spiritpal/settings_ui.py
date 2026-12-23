@@ -1,8 +1,9 @@
-"""零伴 · 设置页面（PySide6）。
+"""零伴 · 控制窗口（PySide6）：左上角运行、停止、重启陪伴程序，右边改设置。
 
 风格取自《影之刃零》的“水墨 + 朋克”：墨黑底、骨白字、古铜金点缀和细线，标题用楷体。
 - 游戏内精灵的外观、大小、位置、战斗行为：拖动即时写入 runtime/settings.txt，游戏 2 秒内生效
-- 角色、声音、大模型、按键：点“保存”后写入本地覆盖文件，下一句话生效（按键、语音识别要重启陪伴程序）
+- 角色、声音、大模型、按键：点“保存”后写入本地覆盖文件，下一句话生效（按键、语音识别会自动重启陪伴程序）
+- 运行、停止、看状态：都在 control.py
 
 单独运行：python -m spiritpal.settings_ui     （或双击 settings.bat）
 """
@@ -34,6 +35,7 @@ log = logging.getLogger("spiritpal.settings")
 from .tts import kokoro_voices
 from .settings_store import GAME_DEFAULTS, PERSONA_DIR, SettingsStore, buddy_height_cm, buddy_scale_for_height
 from . import buddies as buddylib
+from . import control
 from . import skins as skinlib
 from .llm import REMOTE_PRESETS, is_remote
 
@@ -113,8 +115,13 @@ QPushButton:hover {{ border-color: {MUTED}; }}
 QPushButton[kind="primary"] {{ background: {RED}; border: 1px solid {RED}; color: {INK}; font-weight: bold;
     padding: 9px 26px; letter-spacing: 2px; }}
 QPushButton[kind="primary"]:hover {{ background: {RED_HI}; border-color: {RED_HI}; }}
+QPushButton[kind="primary"]:disabled {{ background: {LINE}; border-color: {LINE}; color: {MUTED}; }}
+QPushButton[kind="stop"] {{ background: rgba(122,42,44,0.35); border: 1px solid {WINE}; font-weight: bold; letter-spacing: 2px; }}
+QPushButton[kind="stop"]:hover {{ background: {WINE}; }}
+QPushButton[kind="stop"]:disabled {{ background: transparent; border-color: {LINE}; color: {DIM}; }}
 QPushButton[kind="ghost"] {{ border: none; color: {MUTED}; padding: 8px 12px; }}
 QPushButton[kind="ghost"]:hover {{ color: {BONE}; }}
+QPushButton[kind="ghost"]:disabled {{ color: {LINE}; }}
 QPushButton[kind="danger"] {{ border: 1px solid {WINE}; color: #b9867f; padding: 8px 14px; }}
 QPushButton[kind="danger"]:hover {{ background: {WINE}; color: {BONE}; }}
 QPushButton[kind="seg"] {{ border: 1px solid {LINE}; padding: 8px 16px; color: {MUTED}; background: {PANEL2}; }}
@@ -842,6 +849,164 @@ class NavButton(QAbstractButton):
 
 
 # ================================================================ 主窗口
+class PowerPanel(QWidget):
+    """左上角：她开没开、连上游戏没有，运行 / 停止 / 重启。"""
+    changed = Signal(dict)
+
+    def __init__(self):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 0, 24, 0)
+        lay.setSpacing(6)
+        self.head = QLabel("")
+        lay.addWidget(self.head)
+        self.note = QLabel("")
+        self.note.setProperty("role", "hint")
+        self.note.setWordWrap(True)
+        self.note.setFixedHeight(36)   # 两行：状态换来换去时下面的按钮不跳
+        self.note.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        lay.addWidget(self.note)
+        self.btn = QPushButton("")
+        self.btn.setCursor(Qt.PointingHandCursor)
+        self.btn.setFixedHeight(42)
+        self.btn.clicked.connect(self._click)
+        lay.addWidget(self.btn)
+        small = QHBoxLayout()
+        small.setSpacing(0)
+        self.again = QPushButton("重启")
+        self.again.clicked.connect(lambda: self.restart())
+        self.logs = QPushButton("看日志")
+        self.logs.clicked.connect(self._open_log)
+        for b in (self.again, self.logs):
+            b.setProperty("kind", "ghost")
+            b.setCursor(Qt.PointingHandCursor)
+            small.addWidget(b)
+        lay.addLayout(small)
+        self.doing = ""        # 正在做：run / restart / stop
+        self.error = ""        # 上次没启动起来的原因
+        self.proc = None
+        self.old_pid = None
+        self.last = {"state": "off", "text": "", "game": False}
+        self._watching = False
+        self.changed.connect(self._got)
+        self._show()
+
+    @property
+    def running(self) -> bool:
+        return self.last["state"] != "off"
+
+    def watch(self):
+        """开始盯着状态（在后台线程里问，不卡界面）。"""
+        self._watching = True
+
+        def loop():
+            while self._watching:
+                try:
+                    self.changed.emit(control.status())
+                except RuntimeError:   # 窗口已经没了
+                    return
+                except Exception:  # noqa: BLE001
+                    log.exception("查状态出错")
+                time.sleep(1)
+        threading.Thread(target=loop, daemon=True, name="power-watch").start()
+
+    def close_watch(self):
+        self._watching = False
+
+    def _got(self, s: dict):
+        up = s["state"] != "off"
+        if up and self.doing != "restart":
+            self.error = ""
+        if self.doing in ("run", "restart") and self.proc is not None:
+            if up and s.get("pid") != self.old_pid:   # 新开的那个接上了
+                self.doing = ""
+            elif not up and self.proc.poll() is not None:
+                self.doing, self.error = "", control.why_failed() or "没说原因，点“看日志”"
+        self.last = s
+        self._show()
+
+    def _show(self):
+        s, st, bad = self.last, self.last["state"], "#d0776f"
+        if self.doing in ("run", "restart"):
+            head, note, col = ("正在启动…" if self.doing == "run" else "正在重启…"), "", GOLD
+        elif self.doing == "stop":
+            head, note, col = "正在停止…", "", GOLD
+        elif st == "off" and self.error:
+            head, note, col = "没启动起来", self.error, bad
+        elif st == "off":
+            head, note, col = "没有运行", "点“运行”叫她出来", MUTED
+        elif st == "starting":
+            head, note, col = "正在启动…", s.get("text") or "约半分钟，第一次更久", GOLD
+        elif st == "failed":
+            head, note, col = "启动出错", "点“看日志”看原因", bad
+        else:
+            head, col = "运行中", "#7fb58a"
+            note = "已连上游戏" if s.get("game") else "准备好了，打开游戏读档，她就会出现"
+        self.head.setText(f"● {head}")
+        self.head.setStyleSheet(f"color: {col}; font-size: 11pt; font-weight: bold;")
+        self.note.setText(self.note.fontMetrics().elidedText(note, Qt.ElideRight, 350))
+        self.note.setToolTip(tip(note) if len(note) > 30 else "")
+        on = st != "off" or self.doing in ("run", "restart")
+        self.btn.setText("■ 停止" if on else "▶ 运行")
+        kind = "stop" if on else "primary"
+        if self.btn.property("kind") != kind:
+            self.btn.setProperty("kind", kind)
+            self.btn.style().unpolish(self.btn)
+            self.btn.style().polish(self.btn)
+        self.btn.setEnabled(not self.doing)
+        self.again.setEnabled(st != "off" and not self.doing)
+
+    def _click(self):
+        if self.running:
+            self.stop()
+        else:
+            self.run()
+
+    def run(self):
+        if not self.running:
+            self._start("run")
+
+    def restart(self):
+        self._start("restart" if self.running else "run")
+
+    def _start(self, how: str):
+        if self.doing:
+            return
+        self.doing, self.error, self.proc, self.old_pid = how, "", None, self.last.get("pid")
+        self._show()
+
+        def work():
+            try:
+                if how == "restart":
+                    control.stop()
+                self.proc = control.run(restart=how == "restart")
+            except Exception as e:  # noqa: BLE001
+                log.exception("启动陪伴程序失败")
+                self.error, self.doing = str(e), ""
+        threading.Thread(target=work, daemon=True).start()
+
+    def stop(self):
+        if self.doing:
+            return
+        self.doing, self.error = "stop", ""
+        self._show()
+
+        def work():
+            try:
+                if not control.stop():
+                    log.error("陪伴程序没停下来")
+            finally:
+                self.doing = ""
+        threading.Thread(target=work, daemon=True).start()
+
+    def _open_log(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        p = control.RUN_LOG if self.error and control.RUN_LOG.exists() else APP_DIR / "spiritpal.log"
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(p if p.exists() else APP_DIR)))
+
+
 class SettingsWindow(QWidget):
     import_finished = Signal()
 
@@ -850,7 +1015,8 @@ class SettingsWindow(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_AlwaysShowToolTips)
         self.hint_pop = None
-        self.setWindowTitle("零伴 · 设置")
+        self.setWindowTitle("零伴 ZeroPal")
+        self.setWindowIcon(QIcon(str(APP_DIR / "zeropal.ico")))
         self._fit_to_screen()
         self.on_restart = on_restart
         self._drag = None
@@ -864,6 +1030,13 @@ class SettingsWindow(QWidget):
         self._game_timer.timeout.connect(self._write_game)
         self._build()
         self._load_into_ui()
+
+    def _restart_her(self) -> bool:
+        """改了要重启才生效的设置：她开着就重启，返回 True；没开就不用管。"""
+        again = self.on_restart or (self.power.restart if self.power.running else None)
+        if again:
+            QTimer.singleShot(300, again)
+        return bool(again)
 
     def _fit_to_screen(self):
         # 电视这类大屏常开 300% 缩放（4K 只剩 1280×720 可用），固定 1180×780 会被裁掉底部；
@@ -973,13 +1146,16 @@ class SettingsWindow(QWidget):
         n = QLabel("零 伴")
         n.setProperty("role", "brand")
         bt.addWidget(n)
-        sub = QLabel("ZEROPAL · 设置")
+        sub = QLabel("ZEROPAL")
         sub.setProperty("role", "en")
         bt.addWidget(sub)
         brand.addLayout(bt)
         brand.addStretch(1)
         sl.addLayout(brand)
-        sl.addSpacing(30)
+        sl.addSpacing(16)
+        self.power = PowerPanel()
+        sl.addWidget(self.power)
+        sl.addSpacing(12)
 
         self.stack = QStackedWidget()
         self.nav = QButtonGroup(self)
@@ -998,10 +1174,6 @@ class SettingsWindow(QWidget):
         self.nav.idClicked.connect(self.stack.setCurrentIndex)
         self.nav.button(0).setChecked(True)
         sl.addStretch(1)
-        ver = QLabel("本地 AI 陪伴精灵\n游戏内改动 2 秒内生效")
-        ver.setProperty("role", "hint")
-        ver.setContentsMargins(24, 0, 0, 0)
-        sl.addWidget(ver)
         outer.addWidget(side)
 
         # 右侧
@@ -1905,7 +2077,7 @@ class SettingsWindow(QWidget):
         line.lb.setText("准备中…")
 
         def say(t):
-            QTimer.singleShot(0, self, lambda: line.lb.setText(f"{t}（别关设置窗口）"))
+            QTimer.singleShot(0, self, lambda: line.lb.setText(f"{t}（别关这个窗口）"))
 
         def work():
             err = ""
@@ -1924,6 +2096,15 @@ class SettingsWindow(QWidget):
             QTimer.singleShot(0, self, done)
 
         threading.Thread(target=work, daemon=True).start()
+
+    def closeEvent(self, e):
+        # 关窗口不会停掉她；但窗口里正在下载的东西会断
+        if any(g.busy for g in self.findChildren(GetRow)) and not self._confirm_clear(
+                "正在下载", "还在下载安装，关掉窗口会中断。\n下次再点会接着来。\n\n确定要关吗？", "关掉"):
+            e.ignore()
+            return
+        self.power.close_watch()
+        super().closeEvent(e)
 
     def reopen(self):
         """关掉（✕）后又打开：重新读一遍设置，别还是上次关掉时的样子。"""
@@ -2384,7 +2565,7 @@ class SettingsWindow(QWidget):
         for label, val in (("小圆头像（右下角，不挡画面）", "round"), ("完整立绘", "full"), ("不显示", "off")):
             self.cb_overlay.addItem(label, val)
         self.cb_overlay.currentIndexChanged.connect(lambda _: self._dirty_if_user())
-        c6.lay.addWidget(row("样式", self.cb_overlay, "游戏用“无边框窗口”时盖在画面上；过场动画时自动藏起来。改了要重启陪伴程序。头像图片在“角色”页换"))
+        c6.lay.addWidget(row("样式", self.cb_overlay, "游戏用“无边框窗口”时盖在画面上；过场动画时自动藏起来。改了要点左边的“重启”。头像图片在“角色”页换"))
         self.t_qsub = Toggle(True)
         self.t_qsub.toggled.connect(lambda _: self._dirty_if_user())
         c6.lay.addWidget(row("头像字幕", self.t_qsub, "右下角头像上方的字。右键头像也能开关"))
@@ -2488,7 +2669,7 @@ class SettingsWindow(QWidget):
         if only:
             which = [only]
             self.get_npu.set_busy(True)
-            self.get_npu.lb.setText("正在准备 NPU 模型，进度看窗口底部（别关设置窗口）")
+            self.get_npu.lb.setText("正在准备 NPU 模型，进度看窗口底部（别关这个窗口）")
         arg = ",".join(which) or "tts,stt,guides"   # 一个都没开：把三项都准备好并打开（大模型要选了才准备）
         self.btn_npu_prep.setEnabled(False)
         self.btn_npu_prep.setText("准备中…")
@@ -2522,11 +2703,10 @@ class SettingsWindow(QWidget):
                 self.get_npu.set_busy(False)
                 self._check_ready()
                 changed = self._npu_sync_switches()
-                if changed and self.on_restart:
+                if changed and self._restart_her():
                     self._set_status("NPU 准备好了 ✓  开关已打开，正在重启陪伴程序换上…")
-                    QTimer.singleShot(800, self.on_restart)
                 elif changed:
-                    self._set_status("NPU 准备好了 ✓  开关已打开，重启陪伴程序（start.bat）后生效")
+                    self._set_status("NPU 准备好了 ✓  开关已打开，点左边“运行”就用上")
                 elif ok:
                     self._set_status("NPU 模型已经有了，不用重新下载 ✓" if made and not any(made) else "NPU 准备好了 ✓")
                 self._npu_refresh()
@@ -3018,11 +3198,10 @@ class SettingsWindow(QWidget):
         self._rebuild_persona_chips()
         need_restart = ((self.store.get("hotkeys", {}) or {}) != hk_before or (self.store.get("stt", {}) or {}) != stt_before
                         or bool(self.store.get("guides.semantic", False)) != sem_before)
-        if need_restart and self.on_restart:
-            self._set_status("已保存，按键改了，正在重启陪伴程序…")
-            QTimer.singleShot(300, self.on_restart)
+        if need_restart and self._restart_her():
+            self._set_status("已保存 ✓  这项要重启才生效，正在重启陪伴程序…")
         elif need_restart:
-            self._set_status("已保存 ✓  按键要重启陪伴程序（start.bat）才生效；其它改动她下一句话就用上")
+            self._set_status("已保存 ✓  点左边“运行”就用上")
         else:
             self._set_status("已保存 ✓  换声音、换大模型要准备一会儿，好了会在头像旁边提示，这之前先用原来的")
 
@@ -3036,7 +3215,7 @@ class SettingsWindow(QWidget):
         self._set_status("已恢复默认外观和角色设置；点“保存”确认", warn=True)
 
 
-SINGLE_NAME = "SpiritPalSettings"   # 设置页只开一个（实测：游戏里连点两下开了两个，显存本来就紧，游戏崩了）
+SINGLE_NAME = "SpiritPalSettings"   # 控制窗口只开一个（实测：游戏里连点两下开了两个，显存本来就紧，游戏崩了）
 
 
 def _wake_existing(name: str = SINGLE_NAME) -> bool:
@@ -3074,24 +3253,21 @@ def _serve_single(w, name: str = SINGLE_NAME):
     w._single_srv = srv
 
 
-def open_settings(on_restart=None) -> SettingsWindow | None:
-    """打开设置页。已经开着一个时只把它叫到前面，返回 None。"""
-    if _wake_existing():
-        return None
-    w = SettingsWindow(on_restart=on_restart)
+def main():
+    if sys.platform == "win32":   # 任务栏上用自己的图标，不和别的 Python 程序混在一起
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ifai-rd.ZeroPal")
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("零伴")
+    if _wake_existing():   # 已经开着一个，叫它到前面就行
+        sys.exit(0)
+    w = SettingsWindow()
     _serve_single(w)
+    w.power.watch()
     w.show()
     w.raise_()
     w.activateWindow()
-    return w
-
-
-def main():
-    app = QApplication.instance() or QApplication(sys.argv)
-    app.setApplicationName("零伴设置")
-    w = open_settings()
-    if w is None:   # 已经开着一个，叫它到前面就行
-        sys.exit(0)
     if "--screenshot" in sys.argv:
         idx = sys.argv.index("--screenshot")
         out = sys.argv[idx + 1]

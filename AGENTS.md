@@ -14,7 +14,7 @@
 | 源文件 | `game-mod\` | `companion\` |
 | 装到哪 | `<游戏>\platform\steam\ue4ss\Mods\SpiritPal` | 就在原地，依赖装在 `companion\.venv` |
 | 负责 | 让她出现、飞、出字幕，读血量和位置 | 听、想、说 |
-| 靠什么跑 | UE4SS（mod 加载器），随游戏启动 | Python 3.12、Ollama（大模型），双击 `companion\start.bat` 启动 |
+| 靠什么跑 | UE4SS（mod 加载器），随游戏启动 | Python 3.12、Ollama（大模型）。玩家在零伴窗口（桌面图标）里点“运行”；命令行用 `companion\start.bat` |
 
 两半通过游戏 mod 文件夹里的 `runtime\` 传小文本文件，不走网络端口。
 `SpiritPal` / `spiritpal` 是程序内部的名字，就是零伴，不是另一个 mod。
@@ -91,11 +91,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 Start-Process companion\start.bat
 ```
 
-一两分钟内 `companion\spiritpal.log` 会出现“准备就绪”。
+一两分钟内 `companion\spiritpal.log` 会出现“准备就绪”。查状态、停止（重启就是先停止再启动）：
+
+```powershell
+Set-Location companion
+.venv\Scripts\python.exe -m spiritpal --status   # 没有运行 / 正在启动 / 准备好了，连上游戏没有
+.venv\Scripts\python.exe -m spiritpal --stop
+Set-Location ..
+```
 
 **第 6 步：请玩家进游戏确认。** 显示模式选“无边框窗口”，读档，几秒后精灵会飞到身边；按住 `` ` `` 键（Esc 下面）说句话。再诊断一次，“游戏内mod”那行是“正在运行”，“陪伴程序在运行”那行是“在运行，准备就绪，连上过游戏”，才算装好。
 
-**做完告诉玩家：** 装了什么、用的哪个大模型、以后怎么开始玩（双击桌面上的“零伴 ZeroPal”图标，再开游戏）、想改设置就在零伴开着时再双击一次这个图标（没开时用开始菜单里的“零伴设置”）。图标在不在，看诊断的“快捷方式”那行；没有就运行 `-Step shortcut`，沙盒不让写桌面就请玩家双击 `create_shortcut.bat`。最后可以提一句：想要更像真人的声音，可以再装 [GPT-SoVITS](docs/配置说明.md#gpt-sovits推荐)。
+**做完告诉玩家：** 装了什么、用的哪个大模型、以后怎么开始玩（双击桌面上的“零伴 ZeroPal”图标，点“运行”，再开游戏；停止和改设置也在这个窗口里）。图标在不在，看诊断的“快捷方式”那行；没有就运行 `-Step shortcut`，沙盒不让写桌面就请玩家双击 `create_shortcut.bat`。最后可以提一句：想要更像真人的声音，可以再装 [GPT-SoVITS](docs/配置说明.md#gpt-sovits推荐)。
 
 ## 5. 出问题时
 

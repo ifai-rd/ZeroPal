@@ -202,6 +202,8 @@ class App:
         self.bus = None
         self.stt = self.brain = self.speaker = None
         self.ready = False
+        self.failed = False
+        self.loading = ""               # 启动到哪一步了（控制窗口显示）
         self.was_connected = False
         self.cfg_path = _CFG_PATH
         self.on_persona_changed = None  # 换角色时界面（立绘）跟着换
@@ -264,6 +266,7 @@ class App:
             log.info("准备就绪！按住 [%s] 说话。", self.cfg["hotkeys"].get("push_to_talk"))
         except Exception:
             log.exception("初始化失败")
+            self.failed = True
             if ui: ui.status("初始化失败，看 spiritpal.log")
 
     # ------------------------------------------------------------ 按键说话
@@ -645,22 +648,15 @@ def run_gui(cfg, persona):
         combos={})   # 只留说话键，组合快捷键全去掉（闭嘴、看一眼、吐槽开关这些在右键头像 / 托盘菜单里）
     keys.start()
 
-    def open_settings_window():
-        # 设置页面：外观类改动实时同步到游戏；角色/声音/模型/按键保存后自动重启本程序
-        from .settings_ui import open_settings
+    # 控制窗口是单独的程序：这样它能停掉、重启陪伴程序，自己还在
+    from . import control
 
-        def restart():
-            import subprocess
-            subprocess.Popen([sys.executable, "-m", "spiritpal"], cwd=str(APP_DIR), env={**os.environ, "SPIRITPAL_RESTART": "1"})
-            qapp.quit()
+    def status_now():
+        state = "failed" if app.failed else "ready" if app.ready else "starting"
+        return {"state": state, "text": app.loading, "game": bool(app.link and app.link.connected())}
 
-        w = open_settings(on_restart=restart)   # 已经开着就只叫到前面，不再开第二个
-        if w is not None:
-            qapp._settings_win = w
-
-    from .summon import listen
-
-    qapp._summon = listen(qapp, open_settings_window)   # 零伴开着时再双击桌面图标 = 打开设置
+    bus.sig_status.connect(lambda t: setattr(app, "loading", "" if app.ready else t))
+    qapp._control = control.serve(qapp, status_now, qapp.quit)
 
     from PySide6.QtWidgets import QMenu
 
@@ -676,7 +672,7 @@ def run_gui(cfg, persona):
         "主动吐槽 开/关": toggle_banter,
         "生成战报图": report,
         "-2": None,
-        "更多设置…": open_settings_window,
+        "设置和控制…": control.open_window,
         "退出": qapp.quit,
     }
 
@@ -712,6 +708,7 @@ def run_gui(cfg, persona):
     tray = None
     tray = make_tray(qapp, persona, {}, on_show=fill_menu)
     tray.messageClicked.connect(open_last_link)
+    tray.activated.connect(lambda why: control.open_window() if why == tray.ActivationReason.DoubleClick else None)
     apply_quick(cfg)
     tray.showMessage("零伴 ZeroPal", f"{persona.name}正在醒来…按住 {hk.get('push_to_talk')} 跟她说话")
 
@@ -827,6 +824,8 @@ def main():
     ap = argparse.ArgumentParser(prog="spiritpal")
     ap.add_argument("--config", type=Path)
     ap.add_argument("--check", action="store_true", help="检查环境，没过退出码是 1")
+    ap.add_argument("--status", action="store_true", help="陪伴程序开没开、准备好没有、连上游戏没有；准备好了退出码是 0，否则 3")
+    ap.add_argument("--stop", action="store_true", help="停掉正在运行的陪伴程序")
     ap.add_argument("--json", action="store_true", help="和 --check 一起用，输出 JSON")
     ap.add_argument("--prepare", action="store_true", help="提前下好语音识别和语音合成的模型（约 1.5GB）")
     ap.add_argument("--install-gsv", metavar="文件夹", help="把 GPT-SoVITS 装到这个文件夹里（下载约 8GB，要留 25GB）；里面已经有就直接用")
@@ -851,6 +850,10 @@ def main():
         from .npu import cmd_setup
 
         sys.exit(cmd_setup(load_config(args.config), args.npu_setup))
+    if args.status or args.stop:
+        from .control import cmd_status, cmd_stop
+
+        sys.exit(cmd_stop() if args.stop else cmd_status())
     if args.install_gsv or args.install_voices:
         sys.exit(cmd_install_voices(args.install_gsv, args.install_voices))
     if not (args.check or args.voices or args.prepare):
@@ -858,14 +861,14 @@ def main():
         from .singleton import acquire
 
         lock = APP_DIR / "spiritpal.lock"
-        until = time.monotonic() + (20 if os.environ.pop("SPIRITPAL_RESTART", "") else 0)   # 设置页叫我重启：等旧的退干净
+        until = time.monotonic() + (20 if os.environ.pop("SPIRITPAL_RESTART", "") else 0)   # 控制窗口叫我重启：等旧的退干净
         while not (got := acquire(lock)) and time.monotonic() < until:
             time.sleep(0.2)
         if not got:
-            print("零伴已经开着，不再开第二个，帮你打开设置。（想重开，先右键右下角头像 → 退出）")
-            from .summon import open_settings
+            print("零伴已经开着，不再开第二个，帮你打开控制窗口。")
+            from .control import open_window
 
-            open_settings(APP_DIR)
+            open_window()
             return
     if args.check or args.voices or args.prepare:   # 只查一下：别把 spiritpal.log 清空，排错要看上次的日志
         logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")

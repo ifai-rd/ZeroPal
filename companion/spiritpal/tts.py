@@ -553,7 +553,7 @@ class GptSovitsTTS(TTS):
             return
         cmd, cwd, env = self._launch()
         if not cmd:
-            raise RuntimeError("还没装 GPT-SoVITS：在“零伴设置 → 角色 → 声音”里点“下载安装”")
+            raise RuntimeError("还没装 GPT-SoVITS：在“零伴窗口 → 角色 → 声音”里点“下载安装”")
         import subprocess
 
         log.info("GPT-SoVITS 服务没开，后台启动：%s", cmd)

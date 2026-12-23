@@ -10,7 +10,15 @@ sys.path.insert(0, str(HERE.parent / "companion"))
 __import__("os").environ.setdefault("SPIRITPAL_EXTRA_PERSONAS", str(HERE.parent / "tests" / "fixtures" / "personas"))  # 阿萤已不是自带角色，只留作测试角色
 sys.path.insert(0, str(HERE.parent / "tools"))
 from spiritpal.address_rule import AddressRule  # noqa: E402
-from spiritpal.config import load_persona  # noqa: E402
+from spiritpal.config import load_persona as _load  # noqa: E402
+
+
+def load_persona(key):
+    """称呼规则默认关着（12-23），这里都按勾上“女王性格”来测。"""
+    p = _load(key)
+    if key == "queen":
+        p.data["traits"] = [*p.data["traits"], "女王性格"]
+    return p
 
 
 def test_persona_loads():

@@ -118,7 +118,7 @@ $other = @($comp | Where-Object { $_.ExecutablePath -match "\\companion\\\.venv\
 if ($other) { Say "别处的零伴" ("也开着：" + ($other -join "；") + "。同时开两份她会说两遍，只留一份") }
 if ($other -and -not ($comp | Where-Object { "$($_.ExecutablePath)".StartsWith("$Root\", [StringComparison]::OrdinalIgnoreCase) })) { $comp = @() }   # 开着的都是别处的，这一份没开
 # 桌面图标和开始菜单：在不在，打开的是不是这一份
-$bat = Join-Path $Root "companion\start.bat"
+$bat = Join-Path $Root "companion\settings.bat"
 $noLink = $true; $linkElse = ""; $seen = @()
 foreach ($p in @(@("桌面", "Desktop", "零伴 ZeroPal.lnk"), @("开始菜单", "Programs", "零伴 ZeroPal\零伴 ZeroPal.lnk"))) {
     $dir = [Environment]::GetFolderPath($p[1])
@@ -209,7 +209,7 @@ if ($fix.model) { $Next.Add("$Installer -Step model") | Out-Null }
 if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
 if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
 if (-not $Next.Count) {
-    if (-not $comp -and -not $locked) { $Next.Add("都装好了，但陪伴程序没开（已确认）。她不说话、听不到你就是因为这个，不用再查别的。启动它：Start-Process companion\start.bat，或请玩家双击桌面上的「零伴 ZeroPal」图标") | Out-Null }
+    if (-not $comp -and -not $locked) { $Next.Add("都装好了，但陪伴程序没开（已确认）。她不说话、听不到你就是因为这个，不用再查别的。启动它：Start-Process companion\start.bat，或请玩家双击桌面上的「零伴 ZeroPal」图标，点「运行」") | Out-Null }
     if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
     if (($comp -or $locked) -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
 }

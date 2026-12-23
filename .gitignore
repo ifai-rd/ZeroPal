@@ -18,3 +18,4 @@ companion/gsv_server.log
 companion/deleted_personas/
 companion/voices/*/*.ckpt
 companion/voices/*/*.pth
+companion/start.log

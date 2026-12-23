@@ -49,14 +49,13 @@ exit $LASTEXITCODE
             return r.returncode, r.stdout + r.stderr
 
         icon = desk / "零伴 ZeroPal.lnk"
-        start, settings = menu / "零伴 ZeroPal/零伴 ZeroPal.lnk", menu / "零伴 ZeroPal/零伴设置.lnk"
+        start = menu / "零伴 ZeroPal/零伴 ZeroPal.lnk"
         code, out = run()
-        assert code == 0 and icon.exists() and start.exists() and settings.exists(), out
-        assert "start.bat|" in icon.read_text(encoding="utf-8") and "zeropal.ico,0" in icon.read_text(encoding="utf-8")
-        assert "settings.bat|" in settings.read_text(encoding="utf-8")
+        assert code == 0 and icon.exists() and start.exists(), out
+        assert "settings.bat|" in icon.read_text(encoding="utf-8") and "zeropal.ico,0" in icon.read_text(encoding="utf-8")
         icon.write_text("旧位置", encoding="utf-8")
         run()
-        assert "start.bat" in icon.read_text(encoding="utf-8"), "搬了家要改成新位置"
+        assert "settings.bat" in icon.read_text(encoding="utf-8"), "搬了家要改成新位置"
         icon.unlink()
         code, out = run()
         assert code == 0 and not icon.exists() and "create_shortcut.bat" in out, out

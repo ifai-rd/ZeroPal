@@ -81,7 +81,9 @@ def test_quiet_request_skips_grumble():
 
 
 def test_common_words_are_not_defiance():
-    r = AddressRule.from_persona(load_persona("queen"))
+    p = load_persona("queen")
+    p.data["traits"] = [*p.data["traits"], "女王性格"]
+    r = AddressRule.from_persona(p)
     for t in ["怎么翻滚", "我就不会打这个", "闭嘴", "烦死了这个boss"]:
         assert not r.defiant(t), t
     for t in ["凭什么叫你主人", "你滚", "我就不叫", "少管我"]:

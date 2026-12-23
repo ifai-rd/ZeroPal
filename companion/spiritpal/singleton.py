@@ -35,7 +35,7 @@ def acquire(path: Path) -> bool:
     try:
         f.seek(0)
         f.truncate()
-        f.write(str(os.getpid()))
+        f.write(f" pid={os.getpid()}")   # 开头空一格：第一个字节锁着，别的程序读不到（control.lock_pid）
         f.flush()
     except OSError:
         pass  # Windows 锁住的字节写不了也没关系，锁本身才是关键

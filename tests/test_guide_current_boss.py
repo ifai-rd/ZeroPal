@@ -217,6 +217,7 @@ def queen(lst, hp_max=850):
     from spiritpal.config import load_persona
     b, g, spoken = make("PBZ_Xigu_WP", [])
     b.persona = load_persona("queen")
+    b.persona.data["traits"] = [*b.persona.data["traits"], "女王性格"]   # 默认不勾，这里测勾上的样子
     guide(b, g, "【平静】听好了，我只说一遍：按住格挡磨杀气。")
 
     def lookup(q):
