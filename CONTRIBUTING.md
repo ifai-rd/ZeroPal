@@ -32,7 +32,7 @@ python tests/run_all.py
 ## 提交规矩
 
 - **界面文字、日志、文档都用简体中文**，写给普通玩家能看懂。
-- **一个 PR 一件事**，尽量小。改了玩家能感觉到的东西，在 `CHANGELOG.md` 的“未发布”里加一行。
+- **一个 PR 一件事**，尽量小。改了玩家能感觉到的东西，在 `CHANGELOG.md` 最上面的“## 未发布”里加一行（没有就新建）。
 - **性能红线**：游戏内 mod 每帧的引擎调用要少（身体约 7 次，头发裙摆平均 10～12 次）；陪伴程序默认不占显卡（语音识别和合成都在 CPU 上）。
 - 改 Lua 后至少跑 `python tests/run_all.py lua main_mock livecfg`。
 - 不要提交 `config.local.toml`、`persona.local.toml`、`memory_*.json`、`my_voices\`、`runtime\` 里的东西（已在 `.gitignore`），里面可能有你的 API Key 和聊天记录。

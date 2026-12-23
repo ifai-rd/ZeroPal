@@ -43,12 +43,9 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           D=ZeroPal-v$V
-          mkdir -p dist/$D/tools
-          cp -r game-mod companion skills docs model-packs install.bat check_pc.bat install_mod.bat install_mod.ps1 \
-            README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md AGENTS.md dist/$D/
-          cp -r tools/install dist/$D/tools/
-          find dist/$D -name '__pycache__' -prune -exec rm -rf {} +
-          rm -f dist/$D/companion/config.local.toml
+          mkdir -p dist
+          # 整个仓库都打进去，只去掉测试和 GitHub 自己用的文件；别改成逐个列名字，会漏（vendor 漏过一次，默认声音就装不上）
+          git archive --prefix="$D/" HEAD -- . ':!tests' ':!.github' | tar -x -C dist
           # .bat 必须是 CRLF，否则 Windows 下中文和换行会出错
           find dist/$D -name '*.bat' -exec sed -i 's/\r$//; s/$/\r/' {} +
           # 用 Python 打包：中文文件名会带 UTF-8 标记，Windows 解压不乱码（zip 命令不带）
