@@ -651,12 +651,16 @@ def run_gui(cfg, persona):
 
         def restart():
             import subprocess
-            subprocess.Popen([sys.executable, "-m", "spiritpal"], cwd=str(APP_DIR))
+            subprocess.Popen([sys.executable, "-m", "spiritpal"], cwd=str(APP_DIR), env={**os.environ, "SPIRITPAL_RESTART": "1"})
             qapp.quit()
 
         w = open_settings(on_restart=restart)   # 已经开着就只叫到前面，不再开第二个
         if w is not None:
             qapp._settings_win = w
+
+    from .summon import listen
+
+    qapp._summon = listen(qapp, open_settings_window)   # 零伴开着时再双击桌面图标 = 打开设置
 
     from PySide6.QtWidgets import QMenu
 
@@ -853,8 +857,15 @@ def main():
         # 实机：开了 7 个陪伴程序，一动就一起说一串。只留一个（日志也要在拿到锁之后再开，不然会把正在跑的那个的日志清空）
         from .singleton import acquire
 
-        if not acquire(APP_DIR / "spiritpal.lock"):
-            print("陪伴程序已经在运行了，这个不再重复启动。（想重开请先在托盘里退出原来那个）")
+        lock = APP_DIR / "spiritpal.lock"
+        until = time.monotonic() + (20 if os.environ.pop("SPIRITPAL_RESTART", "") else 0)   # 设置页叫我重启：等旧的退干净
+        while not (got := acquire(lock)) and time.monotonic() < until:
+            time.sleep(0.2)
+        if not got:
+            print("零伴已经开着，不再开第二个，帮你打开设置。（想重开，先右键右下角头像 → 退出）")
+            from .summon import open_settings
+
+            open_settings(APP_DIR)
             return
     if args.check or args.voices or args.prepare:   # 只查一下：别把 spiritpal.log 清空，排错要看上次的日志
         logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
