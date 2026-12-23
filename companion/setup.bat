@@ -39,6 +39,8 @@ if errorlevel 1 (
 )
 rem English word model for the Kokoro voice, bundled because GitHub is often unreachable. The program retries it if this fails.
 for %%f in (..\vendor\en_core_web_sm-*.whl) do pip install --no-deps --no-index "%%f"
+rem Desktop and Start menu shortcuts. A failure here does not matter.
+powershell -NoProfile -NonInteractive -InputFormat None -ExecutionPolicy Bypass -File "%~dp0..\tools\install\shortcut.ps1"
 rem install.bat picks the model by GPU and passes it in SPIRITPAL_MODEL; none = no local model.
 if not defined SPIRITPAL_MODEL set "SPIRITPAL_MODEL=qwen3.5:4b"
 if /i "%SPIRITPAL_MODEL%"=="none" goto :check
@@ -66,7 +68,7 @@ if errorlevel 1 (
   exit /b 3
 )
 echo.
-echo 装好了！双击 start.bat 启动；想换形象、声音、性格，双击 settings.bat。
+echo 装好了！双击桌面上的“零伴 ZeroPal”启动（没有图标就双击 start.bat）；想换形象、声音、性格，双击 settings.bat。
 if not defined SPIRITPAL_NO_PAUSE pause
 exit /b 0
 

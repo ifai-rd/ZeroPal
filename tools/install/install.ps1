@@ -579,7 +579,7 @@ if ((Doing "voice") -and (Test-Path $venv) -and (Ask "现在把语音识别和�
 if ($Step -ne "all" -or $Failed.Count -or $Todo.Count) { Finish }
 Title "装好了"
 Write-Host "1. 启动游戏、读档（用「无边框窗口」模式）"
-Write-Host "2. 双击 companion\start.bat"
+Write-Host "2. 双击桌面上的「零伴 ZeroPal」图标（没有的话双击 companion\start.bat）"
 Write-Host "3. 按住 Esc 下面那个 `` 键说话，松开她就回答"
-Write-Host "想换形象、声音、性格：双击 companion\settings.bat。出问题看 docs\排错.md。"
+Write-Host "想换形象、声音、性格：开始菜单里打开「零伴设置」，或双击 companion\settings.bat。出问题看 docs\排错.md。"
 Finish
