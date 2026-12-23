@@ -50,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 - **Python 3.12**：`winget install -e --id Python.Python.3.12`（不要 3.13 以上，部分语音库不支持）。
 - **依赖装得慢**：先 `$env:PIP_INDEX_URL="https://mirrors.cloud.tencent.com/pypi/simple/"`，在同一条命令里再运行 `-Step companion`。
 - **语音模型下得慢**：先 `$env:HF_ENDPOINT="https://hf-mirror.com"`，在同一条命令里再运行 `-Step voice`。SenseVoice 走 ModelScope，国内能直接下。
-- **Ollama**：`winget install -e --id Ollama.Ollama`，再 `ollama pull qwen3.5:4b`。不要用管道接 `ollama list`，服务没开时会卡住。
+- **Ollama**：脚本会在 GitHub 和魔搭镜像里挑快的下，断了能接着下，装之前核对 Ollama 公司的签名。手动装见 [docs/排错.md](../../docs/排错.md) 的“下载失败时”。装好后 `ollama pull qwen3.5:4b`。不要用管道接 `ollama list`，服务没开时会卡住。
 
 ### GPT-SoVITS 声音（可选，声音最像真人）
 
@@ -62,7 +62,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 cd companion; .venv\Scripts\python -m spiritpal --install-gsv D:\
 ```
 
-`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。装好会自动把声音引擎换成 GPT-SoVITS，各角色用自己的默认声音。下载久，放后台。以后它启动失败，程序会自动退回 Kokoro。
+`--install-gsv` 后面是要放进去的文件夹，路径不能有中文；里面已经装过就直接用。下载断了会自动换源，重跑同一条会接着下。装好会自动把声音引擎换成 GPT-SoVITS，各角色用自己的默认声音。下载久，放后台。以后它启动失败，程序会自动退回 Kokoro。
 
 命令显示“声音引擎已换成 GPT-SoVITS”就算装好，到此为止：不要自己启动服务试听（在沙盒里起不来）。请玩家打开陪伴程序听一句，或在设置页“声音”里点试听。
 

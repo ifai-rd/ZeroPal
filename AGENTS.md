@@ -19,7 +19,7 @@
 
 所有命令都在仓库根目录、用 PowerShell 运行。
 
-1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 55MB）。玩家给了别的地址或文件夹，就用他给的：
+1. **拿到文件。** 还没有的话，放到全英文路径。没有 git 就下 ZIP（约 80MB，GitHub 慢就多试一次，或请玩家用浏览器下好给你）。玩家给了别的地址或文件夹，就用他给的：
    ```powershell
    Invoke-WebRequest https://github.com/ifai-rd/ZeroPal/archive/refs/heads/main.zip -OutFile D:\zeropal.zip -UseBasicParsing
    Expand-Archive D:\zeropal.zip D:\ ; Rename-Item D:\ZeroPal-main ZeroPal ; Set-Location D:\ZeroPal
@@ -35,12 +35,13 @@
    | 命令 `tools\install\install.ps1 -Yes -Step …` | 做什么 | 下载 | 大约多久 |
    |---|---|---|---|
    | `mod` | UE4SS、游戏内 mod、模型包 | 约 10MB | 1 分钟内 |
-   | `model` | Ollama 和大模型（按显存挑） | 3～7GB | 5～20 分钟 |
+   | `model` | Ollama 和大模型（按显存挑） | 5～9GB | 10～30 分钟 |
    | `companion` | Python 3.12 和依赖 | 约 2GB | 5～15 分钟 |
    | `voice` | 语音识别和合成的模型 | 约 1.5GB | 3～10 分钟 |
 
    退出码 0 = 好了，1 = 出错，2 = 要玩家先做一件事。最后一行是 `RESULT: ok / error / need_user`，过程在 `install-log.txt`。
    **后三步可能超过你的命令时限**：放到后台运行，隔一会儿看一次 `install-log.txt` 的最后几行，进度都在里面。断了就重跑同一条，会接着来。
+   **下载失败**：脚本自己会换下载源，重跑一次还不行，就照 [docs/排错.md](docs/排错.md) 的“下载失败时”做。不要自己去找别的网站下载安装包。
 5. **启动**。`start.bat` 会一直开着，不要在前台等它：
    ```powershell
    Start-Process companion\start.bat

@@ -174,6 +174,105 @@ function Save-Url($url, $file, $limit = 180) {
     } finally { $to.Close(); $rs.Close() }
 }
 
+# 试 5 秒，看这个地址每秒能下多少字节；连不上 = 0
+function Get-Speed($url) {
+    try {
+        $rq = [Net.HttpWebRequest]::Create($url)
+        $rq.UserAgent = "installer"; $rq.Timeout = 8000; $rq.ReadWriteTimeout = 5000; $rq.AddRange(0, 8388607)
+        $rs = $rq.GetResponse(); $in = $rs.GetResponseStream()
+        $buf = New-Object byte[] 65536; $got = 0; $sw = [Diagnostics.Stopwatch]::StartNew()
+        try { while ($sw.Elapsed.TotalSeconds -lt 5 -and ($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $got += $n } } catch {}
+        $rq.Abort()
+        return $got / [math]::Max(0.05, $sw.Elapsed.TotalSeconds)
+    } catch { return 0 }
+}
+
+# 下大文件：几个地址放的是同一个文件，一个断了换下一个，接着已下的部分继续；重跑也能接着下。成功返回空字符串
+function Save-Big($urls, $file, $rounds = 3, $idle = 30) {
+    $part = "$file.part"; $why = "没有能用的下载地址"; $last = -5
+    foreach ($r in 1..$rounds) {
+        foreach ($u in $urls) {
+            $rs = $null; $to = $null
+            try {
+                $have = $(if (Test-Path $part) { (Get-Item $part).Length } else { 0 })
+                $rq = [Net.HttpWebRequest]::Create($u)
+                $rq.UserAgent = "installer"; $rq.Timeout = 20000; $rq.ReadWriteTimeout = $idle * 1000
+                if ($have) { $rq.AddRange([long]$have) }
+                $rs = $rq.GetResponse()
+                if ($have -and [int]$rs.StatusCode -ne 206) { $have = 0 }
+                $all = $have + $rs.ContentLength
+                $in = $rs.GetResponseStream()
+                $to = [IO.File]::Open($part, $(if ($have) { "Append" } else { "Create" }))
+                $buf = New-Object byte[] 262144
+                while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+                    $to.Write($buf, 0, $n); $have += $n
+                    if ($all -gt 0 -and $have * 100 / $all -ge $last + 5) {
+                        $last = [int][math]::Floor($have * 100 / $all)
+                        Write-Host ("  已下载 {0}%（{1:N2} / {2:N2} GB）" -f $last, ($have / 1e9), ($all / 1e9))
+                    }
+                }
+                if ($have -lt $all) { throw "连接断了" }
+                $to.Close(); $to = $null
+                Move-Item $part $file -Force
+                return ""
+            } catch {
+                $why = "$($_.Exception.GetBaseException().Message)"
+                # 416 = 上次其实已经下完了，只差改名
+                if ($_.Exception.GetBaseException().Response -and [int]$_.Exception.GetBaseException().Response.StatusCode -eq 416) { Move-Item $part $file -Force; return "" }
+                Write-Host "  $(([uri]$u).Host) 下载断了（$why），换一个地址接着下" -ForegroundColor Yellow
+            } finally { if ($to) { $to.Close() }; if ($rs) { $rs.Close() } }
+        }
+        if ($r -lt $rounds) { Start-Sleep 3 }
+    }
+    return $why
+}
+
+# Ollama 安装包：GitHub 和魔搭（ModelScope）上的同步镜像，哪个快用哪个。返回同一个版本的几个地址，快的在前
+function Get-OllamaUrls($ghApi = "https://api.github.com/repos/ollama/ollama/releases/latest", $gh = "https://github.com/ollama/ollama/releases",
+                        $msApi = "https://www.modelscope.cn/api/v1/models/Lixiang/ollama-release/revisions", $ms = "https://www.modelscope.cn/models/Lixiang/ollama-release/resolve") {
+    $tag = ""; $u = @()
+    try {
+        $tags = @((Invoke-RestMethod $msApi -TimeoutSec 15 -ErrorAction Stop).Data.RevisionMap.Tags | ForEach-Object { $_.Revision } | Where-Object { $_ -match '^v\d+(\.\d+)+$' })
+        $tag = $tags | Sort-Object { [version]$_.Substring(1) } -Descending | Select-Object -First 1
+        if ($tag) { $u += "$ms/$tag/OllamaSetup.exe" }
+    } catch {}
+    if (-not $tag) { try { $tag = (Invoke-RestMethod $ghApi -Headers @{ "User-Agent" = "installer" } -TimeoutSec 15 -ErrorAction Stop).tag_name } catch {} }
+    $u += $(if ($tag) { "$gh/download/$tag/OllamaSetup.exe" } else { "$gh/latest/download/OllamaSetup.exe" })
+    if ($u.Count -gt 1) {
+        $sp = @{}; foreach ($x in $u) { $sp[$x] = Get-Speed $x; Write-Host ("  {0}：每秒 {1:N1} MB" -f ([uri]$x).Host, ($sp[$x] / 1e6)) }
+        $u = @($u | Sort-Object { $sp[$_] } -Descending)
+    }
+    return @{ tag = "$tag"; urls = @($u) }
+}
+
+function Install-Ollama {
+    Write-Host "正在找 Ollama 的下载地址，试试哪个快..."
+    $src = Get-OllamaUrls
+    $dir = Join-Path $env:LOCALAPPDATA "ZeroPal-download"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $exe = Join-Path $dir "OllamaSetup-$($src.tag).exe"
+    if (-not (Test-Path $exe)) {
+        Write-Host "正在下载 Ollama $($src.tag)（约 2GB）..."
+        $err = Save-Big $src.urls $exe
+        if ($err) { return "下载失败：$err" }
+    }
+    # 不管从哪下的，都要有 Ollama 公司的数字签名才运行
+    $sig = Get-AuthenticodeSignature $exe
+    if ("$($sig.Status)" -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "O=Ollama Inc\.") {
+        Remove-Item $exe -Force -ErrorAction SilentlyContinue
+        return "下载的安装包签名不对（$($sig.Status)），已删掉，没有运行"
+    }
+    Write-Host "签名没问题（Ollama Inc.），正在安装，约一两分钟..."
+    try {
+        $p = Start-Process $exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -ErrorAction Stop
+        $null = $p.Handle
+        if (-not $p.WaitForExit(900000)) { return "安装程序 15 分钟没结束" }   # 不能用 -Wait：它会连装完自动打开的 Ollama 一起等
+        if ($p.ExitCode) { return "安装程序退出码 $($p.ExitCode)" }
+    } catch { return "$($_.Exception.Message)" }
+    Remove-Item $exe -Force -ErrorAction SilentlyContinue
+    return ""
+}
+
 # 官方最新版下不动时，用仓库 vendor 文件夹里自带的那份
 function Get-UE4SSZip($tmp, $own, $api = "https://api.github.com/repos/KintaroModding/ue4ss/releases/latest") {
     try {
@@ -320,7 +419,7 @@ $models = @()
 if ($ollama) {
     $models = @(Get-OllamaModels)
     Ok "Ollama" ("已装，已下载的模型：{0}" -f ($(if ($models) { $models -join ", " } else { "无" })))
-} else { Info "Ollama" "还没装（跑本地大模型用，约 1GB）" }
+} else { Info "Ollama" "还没装（跑本地大模型用，安装包约 2GB）" }
 
 # ---- 推荐
 Title "推荐的玩法"
@@ -411,8 +510,9 @@ $want = $rec.model
 if ($rec.mode -eq "local" -and (Doing "model")) {
     Title "第 4 步：本地大模型（$want）"
     if (-not $ollama) {
-        if ((Get-Command winget -ErrorAction SilentlyContinue) -and (Ask "装 Ollama 吗（跑本地大模型的软件，约 1GB）")) {
-            winget install -e --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
+        if (Ask "装 Ollama 吗（跑本地大模型的软件，安装包约 2GB）") {
+            $oErr = Install-Ollama
+            if ($oErr) { Write-Host "Ollama 没装上：$oErr" -ForegroundColor Yellow }
             $c = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
             if (Test-Path $c) { $ollama = Get-Item $c }
         }
@@ -423,7 +523,7 @@ if ($rec.mode -eq "local" -and (Doing "model")) {
         if ("$pullErr" -match "198\.18\.|non-public") { $Failed.Add("大模型 $want 下不了：网络代理（Clash 这类，可能装在路由器上）开着 fake-ip 模式，Ollama 不接受它给的地址。关掉代理，或者在代理的 fake-ip 排除名单里加 *.r2.cloudflarestorage.com 和 registry.ollama.ai，再运行一次 -Step model") | Out-Null }
         elseif ($pullErr) { $Failed.Add("大模型 $want 没下完：再运行一次 -Step model 会接着下。开着 Clash 这类代理时先关掉") | Out-Null }
     }
-    if (-not $ollama) { $Todo.Add("装 Ollama：https://ollama.com/download ，装完再运行 -Step model") | Out-Null }
+    if (-not $ollama) { $Todo.Add("Ollama 没装上$(if ($oErr) { "（$oErr）" })：再运行一次 -Step model 会接着下；还不行，用浏览器从 https://www.modelscope.cn/models/Lixiang/ollama-release/files 选最新版本下载 OllamaSetup.exe，双击装好再运行 -Step model。不想等，可以先用省显卡模式（-Step model -Model none）或在设置页接远程 AI") | Out-Null }
 }
 
 # 把推荐的设置写进 config.local.toml（只写还没设过的，不动你自己改过的）

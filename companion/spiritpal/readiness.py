@@ -22,6 +22,9 @@ from .config import APP_DIR
 
 GSV_REPO = "lj1995/GPT-SoVITS-windows-package"
 GSV_FILE = "GPT-SoVITS-v2pro-20250604.7z"      # 官方 Windows 整合包，自带 Python 环境和底模
+GSV_SHA256 = "bd60d0796553ff05d8568136e199c13e0dc22ebe2ed24273134e34ed6f215cd6"
+# 魔搭上的同一个文件（校验码一样），HuggingFace 和 hf-mirror 都下不动时换它
+GSV_MODELSCOPE = f"https://www.modelscope.cn/models/FlowerCry/gpt-sovits-7z-pacakges/resolve/master/{GSV_FILE}"
 GSV_NEED_GB = 25                                # 压缩包约 8 GB + 解压后约 11 GB，留点余量
 OLLAMA_URL = "https://ollama.com/download"
 RECOMMENDED_MODELS = (("qwen3.5:4b", "默认，12GB 显存边玩边聊最稳"), ("qwen3.5:9b", "效果更好，要 16GB 显存"), ("qwen3.5:2b", "显存 6GB 以下用"))
@@ -173,17 +176,18 @@ def _gb(n: float) -> str:
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
-def download(url: str, dest: Path, say, sha256: str = "") -> Path:
-    """能断点续传的下载。下完核对大小，有校验码也核对。"""
+def download(url: str | list[str], dest: Path, say, sha256: str = "") -> Path:
+    """能断点续传的下载。下完核对大小，有校验码也核对。给几个地址（同一个文件）时，断了就换下一个接着下。"""
     import httpx
 
     part = dest.with_name(dest.name + ".part")
     last, tries = 0.0, 0
+    urls = [url] if isinstance(url, str) else list(url)
     while True:
         have = part.stat().st_size if part.exists() else 0
         try:
-            with httpx.stream("GET", url, headers={"Range": f"bytes={have}-"} if have else {}, follow_redirects=True,
-                              timeout=httpx.Timeout(60, connect=20)) as r:
+            with httpx.stream("GET", urls[0], headers={"Range": f"bytes={have}-"} if have else {}, follow_redirects=True,
+                              timeout=httpx.Timeout(30 if len(urls) > 1 else 60, connect=20)) as r:
                 if r.status_code == 416:   # 已经下完了
                     break
                 r.raise_for_status()
@@ -204,8 +208,9 @@ def download(url: str, dest: Path, say, sha256: str = "") -> Path:
         except httpx.HTTPError as e:
             tries += 1
             if tries > 5:
-                raise RuntimeError(f"下载断了（{e}）。再点一次会接着下") from e
-            say("网络断了一下，正在接着下…")
+                raise RuntimeError(f"下载断了（{e}）。再试一次会接着下") from e
+            urls.append(urls.pop(0))
+            say("网络断了一下，换个地址接着下…" if len(urls) > 1 else "网络断了一下，正在接着下…")
             time.sleep(3 * tries)
     if sha256:
         say("正在核对文件…")
@@ -215,7 +220,7 @@ def download(url: str, dest: Path, say, sha256: str = "") -> Path:
                 h.update(b)
         if h.hexdigest() != sha256:
             part.unlink()
-            raise RuntimeError("下载的文件不完整，已删掉，请再点一次")
+            raise RuntimeError("下载的文件不完整，已删掉，请再试一次")
     os.replace(part, dest)
     return dest
 
@@ -239,8 +244,6 @@ def install_kokoro(say) -> None:
 
 def install_gsv(parent: Path, say) -> str:
     """下载官方整合包并解压到 parent，返回装好的文件夹。"""
-    import httpx
-
     from .config import ensure_hf_mirror
 
     parent.mkdir(parents=True, exist_ok=True)
@@ -250,12 +253,7 @@ def install_gsv(parent: Path, say) -> str:
         if free < GSV_NEED_GB * 1e9:
             raise RuntimeError(f"{parent} 只剩 {_gb(free)}，要留出 {GSV_NEED_GB} GB，换个盘再装")
         base = (ensure_hf_mirror() or "https://huggingface.co").rstrip("/")
-        url = f"{base}/{GSV_REPO}/resolve/main/{GSV_FILE}"
-        try:
-            tag = httpx.head(url, timeout=20).headers.get("X-Linked-Etag", "").strip('"')
-        except httpx.HTTPError:
-            tag = ""
-        download(url, pack, say, tag if len(tag) == 64 else "")
+        download([f"{base}/{GSV_REPO}/resolve/main/{GSV_FILE}", GSV_MODELSCOPE], pack, say, GSV_SHA256)
     say("正在解压，要几分钟…")
     cmds = []
     for p in (Path(os.environ.get("ProgramFiles", "")) / "7-Zip" / "7z.exe",):

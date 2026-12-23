@@ -38,7 +38,7 @@
 电脑上有能运行命令的 AI 助手（DeepSeek、Claude Code、Codex、Cursor 等），先退出游戏，再把这句话发给它：
 
 ```
-帮我在这台电脑上装好零伴：https://github.com/ifai-rd/ZeroPal 。先读仓库里的 AGENTS.md，照着做，装到 D:\ZeroPal。
+帮我把这个装好，装到 D:\ZeroPal，我想在影之刃零里用：https://github.com/ifai-rd/ZeroPal
 ```
 
 以后出了问题，在 `D:\ZeroPal` 里打开它，说“零伴出问题了，帮我查一下”，再说清楚现象就行。
