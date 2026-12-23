@@ -109,10 +109,14 @@ Say "依赖环境" ($(if (Test-Path $venv) { "已装（companion\.venv）" } els
 if (-not (Test-Path $venv)) { $fix.companion = $true }
 $kokoro = Test-Path (Join-Path $(if ($env:HF_HOME) { $env:HF_HOME } else { Join-Path $HOME ".cache\huggingface" }) "hub\models--hexgrad--Kokoro-82M-v1.1-zh\snapshots")
 $en = Test-Path (Join-Path $Root "companion\.venv\Lib\site-packages\en_core_web_sm")   # Kokoro 念英文要用的小模型
-$sense = [bool](Get-ChildItem (Join-Path $HOME ".cache\modelscope") -Recurse -Filter "model.pt" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "SenseVoice" })
+$sense = [bool](Get-ChildItem $(if ($env:MODELSCOPE_CACHE) { $env:MODELSCOPE_CACHE } else { Join-Path $HOME ".cache\modelscope" }) -Recurse -Filter "model.pt" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "SenseVoice" })
 Say "语音模型" ("合成 Kokoro：{0}；识别 SenseVoice：{1}" -f $(if (-not $kokoro) { "没下载" } elseif (-not $en) { "差一个念英文的小模型" } else { "已下载" }), $(if ($sense) { "已下载" } else { "没下载" }))
 if (-not $kokoro -or -not $en -or -not $sense) { $fix.voice = $true }
 $comp = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "-m\s+spiritpal(\s|$)" -and $_.CommandLine -notmatch "--(check|prepare|install)" })
+# 别的文件夹里的零伴也开着：她会说两遍，而且玩家用的不是这一份
+$other = @($comp | Where-Object { $_.ExecutablePath -match "\\companion\\\.venv\\" -and -not $_.ExecutablePath.StartsWith("$Root\", [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.ExecutablePath -replace "\\companion\\\.venv\\.*$", "" } | Select-Object -Unique)
+if ($other) { Say "别处的零伴" ("也开着：" + ($other -join "；") + "。同时开两份她会说两遍，只留一份") }
+if ($other -and -not ($comp | Where-Object { "$($_.ExecutablePath)".StartsWith("$Root\", [StringComparison]::OrdinalIgnoreCase) })) { $comp = @() }   # 开着的都是别处的，这一份没开
 $logAll = Tail (Join-Path $Root "companion\spiritpal.log") 3000
 $ready = [bool]($logAll | Where-Object { $_ -match "准备就绪" })
 $linked = [bool]($logAll | Where-Object { $_ -match "已连上游戏" })

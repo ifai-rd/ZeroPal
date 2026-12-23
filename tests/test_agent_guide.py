@@ -66,9 +66,10 @@ def test_log_phrases_exist():
                                                           *(ROOT / "game-mod/ue4ss/Mods/SpiritPal/Scripts").glob("*.lua")])
     for s in ("已加载", "精灵已生成", "准备就绪", "已连上游戏", "你：", "【", "藏起来：", "诊断 刷新方式", "every-frame", "没找到游戏 mod 通信目录",
               "写不了游戏文件夹", "连不上本地大模型服务", "Ollama 里没有模型", "大模型没响应", "余额不足", "API Key 不对", "大模型没换成，先用原来的",
-              "没听清", "麦克风打不开", "加载 Kokoro 语音模型"):
+              "没听清", "麦克风打不开", "加载 Kokoro 语音模型", "游戏通信目录"):
         assert s in doc, f"排错里没有：{s}"
         assert s in src, f"程序里没有这句：{s}"
+    assert "别处的零伴" in doc and "别处的零伴" in read("skills/zeropal-setup/scripts/diagnose.ps1")
     boot = read("companion/start.bat")
     assert "还没安装依赖" in doc and "还没安装依赖" in boot
 
