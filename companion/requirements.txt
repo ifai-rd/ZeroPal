@@ -18,6 +18,8 @@ kokoro>=0.9.4
 # 2.16 起 Kokoro 起不来，会退回 Windows 自带语音
 torch<2.16
 misaki[zh]>=0.9.4
+# 和 vendor 里自带的英文小模型配套
+spacy>=3.8,<3.9
 soundfile>=0.12
 # 可选：Whisper 备用识别
 faster-whisper>=1.1.0

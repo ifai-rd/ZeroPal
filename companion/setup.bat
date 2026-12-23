@@ -35,6 +35,8 @@ if errorlevel 1 (
   if not defined SPIRITPAL_NO_PAUSE pause
   exit /b 1
 )
+rem English word model for the Kokoro voice, bundled because GitHub is often unreachable. The program retries it if this fails.
+for %%f in (..\vendor\en_core_web_sm-*.whl) do pip install --no-deps --no-index "%%f"
 rem install.bat picks the model by GPU and passes it in SPIRITPAL_MODEL; none = no local model.
 if not defined SPIRITPAL_MODEL set "SPIRITPAL_MODEL=qwen3.5:4b"
 if /i "%SPIRITPAL_MODEL%"=="none" goto :check

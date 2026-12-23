@@ -46,7 +46,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File skills\zeropal-setup\scripts
 
 `tools\install\install.ps1 -Yes -Step …` 装不上某一步时才用。
 
-- **UE4SS**：让玩家用浏览器下载 <https://github.com/KintaroModding/ue4ss/releases> 里 `phantombladezero_ue4ss_*.zip`（选最新版），再运行 `… -Step mod -UE4SSZip zip的路径`。
+- **UE4SS**：连不上 GitHub 时脚本会自动用 `vendor\` 里自带的那份，一般不用管。还是没装上，再让玩家用浏览器下载 <https://github.com/KintaroModding/ue4ss/releases> 里 `phantombladezero_ue4ss_*.zip`（选最新版），再运行 `… -Step mod -UE4SSZip zip的路径`。
 - **Python 3.12**：`winget install -e --id Python.Python.3.12`（不要 3.13 以上，部分语音库不支持）。
 - **依赖装得慢**：先 `$env:PIP_INDEX_URL="https://mirrors.cloud.tencent.com/pypi/simple/"`，在同一条命令里再运行 `-Step companion`。
 - **语音模型下得慢**：先 `$env:HF_ENDPOINT="https://hf-mirror.com"`，在同一条命令里再运行 `-Step voice`。SenseVoice 走 ModelScope，国内能直接下。

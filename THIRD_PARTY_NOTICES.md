@@ -1,6 +1,6 @@
 # 用到的第三方软件和模型
 
-本仓库的代码是 MIT 许可（见 `LICENSE`）。下面这些是安装时由玩家的电脑从官方渠道下载的，**不打包在本仓库和发布包里**，各自的许可以官方为准。
+本仓库的代码是 MIT 许可（见 `LICENSE`）。下面这些大多是安装时由玩家的电脑从官方渠道下载的，不打包在本仓库和发布包里，各自的许可以官方为准。例外是 [vendor/](vendor/README.md) 里的两个 MIT 许可的官方原文件（UE4SS 和 spaCy 的 en_core_web_sm），防止连不上 GitHub 时装不了。
 
 | 组件 | 用途 | 官方地址 |
 |---|---|---|
@@ -8,6 +8,7 @@
 | Ollama | 在本机跑大模型 | <https://ollama.com> |
 | Qwen3.5（`qwen3.5:2b/4b/9b`） | 本地大模型 | <https://ollama.com/library/qwen3.5> |
 | SenseVoice（FunASR） | 本地语音识别 | <https://github.com/FunAudioLLM/SenseVoice> |
+| spaCy en_core_web_sm | 默认声音念英文单词 | <https://github.com/explosion/spacy-models> |
 | Kokoro-82M v1.1-zh | 本地语音合成 | <https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh> |
 | GPT-SoVITS（可选） | 更像真人的语音合成 | <https://github.com/RVC-Boss/GPT-SoVITS> |
 | OpenVINO、Qwen3 4B（可选） | 英特尔 NPU 加速 | <https://github.com/openvinotoolkit/openvino> |

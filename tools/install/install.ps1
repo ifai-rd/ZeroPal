@@ -156,25 +156,57 @@ function Get-Model($exe, $name, $base = "http://127.0.0.1:11434") {
     } catch { return "$($_.Exception.GetBaseException().Message)" }
 }
 
-# ------------------------------------------------------------------ 自动装 UE4SS：从它的官方 Release 下载、核对校验码、解压到 PBZ.exe 旁边
+# ------------------------------------------------------------------ 自动装 UE4SS：从它的官方 Release 下载、核对校验码（下不动就用自带的），解压到 PBZ.exe 旁边
+# 下载一个文件：连不上、15 秒没有新数据、或者总共超过 $limit 秒就停，边下边报进度
+function Save-Url($url, $file, $limit = 180) {
+    $rq = [Net.HttpWebRequest]::Create($url)
+    $rq.UserAgent = "installer"; $rq.Timeout = 15000; $rq.ReadWriteTimeout = 15000
+    $rs = $rq.GetResponse()
+    $in = $rs.GetResponseStream(); $to = [IO.File]::Create($file)
+    try {
+        $buf = New-Object byte[] 65536; $got = 0; $last = 0; $sw = [Diagnostics.Stopwatch]::StartNew(); $all = $rs.ContentLength
+        while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+            $to.Write($buf, 0, $n); $got += $n
+            if ($all -gt 0 -and $got * 100 / $all -ge $last + 20) { $last = [int][math]::Floor($got * 100 / $all); Write-Host "  已下载 $last%" }
+            if ($sw.Elapsed.TotalSeconds -gt $limit) { throw "太慢了，$limit 秒只下了 $([math]::Round($got / 1MB, 1)) MB" }
+        }
+        if ($all -gt 0 -and $got -ne $all) { throw "下载中途断了" }
+    } finally { $to.Close(); $rs.Close() }
+}
+
+# 官方最新版下不动时，用仓库 vendor 文件夹里自带的那份
+function Get-UE4SSZip($tmp, $own, $api = "https://api.github.com/repos/KintaroModding/ue4ss/releases/latest") {
+    try {
+        Write-Host "正在找 UE4SS 的最新版..."
+        $rel = Invoke-RestMethod $api -Headers @{ "User-Agent" = "installer" } -TimeoutSec 15 -ErrorAction Stop
+        $a = $rel.assets | Where-Object { $_.name -like "phantombladezero_ue4ss_*.zip" } | Select-Object -First 1
+        if (-not $a) { throw "最新的 Release 里没有 phantombladezero_ue4ss_ 开头的 zip" }
+        if ($own -and (Split-Path $own -Leaf) -eq $a.name) { Write-Host "自带的 $($a.name) 就是最新版，不用下载"; return $own }
+        Write-Host "正在下载 $($a.name)（$([math]::Round($a.size / 1MB, 1)) MB）..."
+        $zip = Join-Path $tmp $a.name
+        Save-Url $a.browser_download_url $zip
+        $s = $rel.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+        if ($s) {
+            $sumFile = Join-Path $tmp "SHA256SUMS.txt"
+            Save-Url $s.browser_download_url $sumFile 30
+            $line = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($a.name) } | Select-Object -First 1
+            if ($line -and ($line -notmatch (Get-FileHash $zip -Algorithm SHA256).Hash)) { throw "下载的 zip 和官方校验码对不上" }
+        }
+        return $zip
+    } catch {
+        if (-not $own) { throw }
+        Write-Host "从 GitHub 下不动（$($_.Exception.GetBaseException().Message)），改用自带的 $(Split-Path $own -Leaf)" -ForegroundColor Yellow
+        return $own
+    }
+}
+
 function Install-UE4SS($exeDir, $zip) {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("zeropal-ue4ss-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     try {
         if (-not $zip) {
-            $rel = Invoke-RestMethod "https://api.github.com/repos/KintaroModding/ue4ss/releases/latest" -Headers @{ "User-Agent" = "installer" } -TimeoutSec 20 -ErrorAction Stop
-            $a = $rel.assets | Where-Object { $_.name -like "phantombladezero_ue4ss_*.zip" } | Select-Object -First 1
-            if (-not $a) { throw "最新的 Release 里没有 phantombladezero_ue4ss_ 开头的 zip" }
-            Write-Host "正在下载 $($a.name)（$([math]::Round($a.size / 1MB, 1)) MB）..."
-            $zip = Join-Path $tmp $a.name
-            Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop
-            $s = $rel.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
-            if ($s) {
-                $sumFile = Join-Path $tmp "SHA256SUMS.txt"
-                Invoke-WebRequest $s.browser_download_url -OutFile $sumFile -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
-                $line = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($a.name) } | Select-Object -First 1
-                if ($line -and ($line -notmatch (Get-FileHash $zip -Algorithm SHA256).Hash)) { throw "下载的 zip 和官方校验码对不上，没有安装" }
-            }
+            $own = Get-ChildItem (Join-Path $Root "vendor") -Filter "phantombladezero_ue4ss_*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1
+            $zip = Get-UE4SSZip $tmp $(if ($own) { $own.FullName } else { "" })
         }
         $out = Join-Path $tmp "x"
         Expand-Archive -LiteralPath $zip -DestinationPath $out -Force -ErrorAction Stop
@@ -246,7 +278,7 @@ $useMirror = ($null -eq $net["PyPI 官方"] -or $net["PyPI 官方"] -gt 3) -and 
 $useHfMirror = ($null -eq $net["HuggingFace"]) -and ($null -ne $net["HF 国内镜像"])
 if ($useMirror) { Info "下载源" "Python 依赖用腾讯云镜像（比官方快）" }
 if ($useHfMirror) { Info "语音模型" "HuggingFace 连不上，Kokoro 语音模型改从 hf-mirror.com 下载" }
-if ($null -eq $net["GitHub"]) { Warn "GitHub" "连不上：UE4SS 要从 GitHub 下载，可以让朋友帮忙下好 zip 发给你" }
+if ($null -eq $net["GitHub"]) { Warn "GitHub" "连不上：不要紧，UE4SS 会用自带的那份" }
 
 # ---- 游戏
 Title "游戏"
@@ -328,7 +360,7 @@ if ($gameOn) {
     Read-Host | Out-Null
 }
 if ($exeDir -and -not $ue4ss) {
-    Write-Host "要先装 UE4SS（游戏的 mod 加载器，别人做的开源工具，从它的 GitHub Release 下载）。"
+    Write-Host "要先装 UE4SS（游戏的 mod 加载器，别人做的开源工具，先找官方最新版，下不动就用自带的）。"
     if ($UE4SSZip -or (Ask "要我自动下载并装好 UE4SS 吗")) {
         $err = Install-UE4SS $exeDir $UE4SSZip
         if ($err) { Write-Host "自动安装没成功：$err" -ForegroundColor Yellow }

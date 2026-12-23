@@ -12,6 +12,7 @@ import re
 import shutil
 import string
 import subprocess
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -27,6 +28,25 @@ RECOMMENDED_MODELS = (("qwen3.5:4b", "默认，12GB 显存边玩边聊最稳"), 
 
 
 # ---------------------------------------------------------------- 声音
+def has_en_model() -> bool:
+    """Kokoro 念英文单词要用的小模型（spaCy 的 en_core_web_sm）。"""
+    return importlib.util.find_spec("en_core_web_sm") is not None
+
+
+def install_en_model() -> bool:
+    """从仓库自带的 vendor 文件夹装，不联网。缺了它，misaki 会去 GitHub 下载，连不上时直接退出，整个 Kokoro 都用不了。"""
+    if has_en_model():
+        return True
+    whl = sorted((Path(__file__).resolve().parents[2] / "vendor").glob("en_core_web_sm-*.whl"))
+    if not whl:
+        return False
+    subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", "--no-index", str(whl[-1])], check=False,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    importlib.invalidate_caches()
+    return has_en_model()
+
+
 def kokoro_problem() -> str:
     from .tts import kokoro_local_dir
 
@@ -35,6 +55,8 @@ def kokoro_problem() -> str:
     snap = kokoro_local_dir()
     if not snap or not list((snap / "voices").glob("zf_*.pt")):
         return "模型还没下载（约 350 MB）"
+    if not has_en_model():
+        return "还差念英文单词的小模型（自带，不用联网）"
     return ""
 
 
@@ -202,6 +224,10 @@ def install_kokoro(say) -> None:
     from .config import ensure_hf_mirror
     from .tts import KOKORO_REPO
 
+    if not install_en_model():
+        raise RuntimeError("念英文单词的小模型没装上：检查 vendor 文件夹里有没有 en_core_web_sm 开头的文件，再重新双击 setup.bat")
+    if not kokoro_problem():
+        return
     say("正在下载 Kokoro 语音模型，约 350 MB…")
     ensure_hf_mirror()
     from huggingface_hub import snapshot_download

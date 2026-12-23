@@ -134,9 +134,19 @@ class KokoroTTS(TTS):
         else:
             log.info("加载 Kokoro 语音模型 %s（%s）…首次会自动下载", repo, device)
             self.model = KModel(repo_id=repo).to(device).eval()
-        en = KPipeline(lang_code="a", repo_id=repo, model=False)
+        from .readiness import install_en_model
+
+        try:
+            ok = install_en_model()
+        except Exception:  # noqa: BLE001
+            ok = False
+        if not ok:
+            log.warning("念英文单词的小模型没装上，中文照常说，英文单词可能念不准")
+        en = KPipeline(lang_code="a", repo_id=repo, model=False) if ok else None
 
         def en_callable(t):
+            if en is None:
+                return t
             try:
                 return next(en(t)).phonemes
             except Exception:
