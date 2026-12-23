@@ -1,4 +1,5 @@
 """控制窗口：看状态、运行、停止、重启陪伴程序；关窗口不影响她；命令行也能停、能查。"""
+import importlib.util
 import os
 import subprocess
 import sys
@@ -9,6 +10,9 @@ from pathlib import Path
 COMPANION = Path(__file__).resolve().parents[1] / "companion"
 sys.path.insert(0, str(COMPANION))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if importlib.util.find_spec("PySide6") is None:
+    print("跳过：没装 PySide6")
+    sys.exit(0)
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from spiritpal import __main__ as m, control, settings_ui as ui, singleton  # noqa: E402
