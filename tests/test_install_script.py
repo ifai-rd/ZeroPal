@@ -36,12 +36,12 @@ def test_entry_points_call_script():
     assert "SPIRITPAL_MODEL" in setup and "SPIRITPAL_NO_PAUSE" in setup
 
 
-def test_recommendation_matches_setup_skill():
-    """推荐的模型和装机说明（skills/zeropal-setup）里的表一致。"""
+def test_recommendation_matches_doc():
+    """推荐的模型和 docs/配置说明.md 里的表一致。"""
     text = PS1.read_text(encoding="utf-8-sig")
-    skill = (ROOT / "skills/zeropal-setup/SKILL.md").read_text(encoding="utf-8")
+    doc = (ROOT / "docs/配置说明.md").read_text(encoding="utf-8")
     for m in set(re.findall(r"qwen3\.5:\d+b", text)):
-        assert m in skill, f"{m} 不在装机说明的表里"
+        assert m in doc, f"{m} 不在配置说明的表里"
     assert "install-report.txt" in (ROOT / ".gitignore").read_text(encoding="utf-8")
 
 

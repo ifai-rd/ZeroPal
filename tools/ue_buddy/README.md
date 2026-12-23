@@ -72,3 +72,13 @@ build_buddy_pak.ps1 ... -Name Velissea -WithMaterial -ExtraArgs "--lit-dir=C:/Ze
 - 工程必须叫 `ProjectPBZ`，资源路径 `/Game/ZeroPal/...` 才和游戏对上；只打包我们自己的资源，不碰游戏原有文件。
 - 游戏用 IoStore（.utoc/.ucas），容器名以 `_P` 结尾放进 `~mods` 才会被优先加载，旁边要有一个同名的小 .pak。
 - 参考了社区给这个游戏做换装 mod 的公开做法。自带的三个精细模型都是这样打包的，已在游戏里跑通。
+
+## 容易踩的坑
+
+- 工程必须叫 `ProjectPBZ`，资源放在 `/Game/ZeroPal/...`；产物是 `~mods` 里以 `_P` 结尾的 `.pak/.utoc/.ucas` 三件套。
+- UE4SS 的 `LoadAsset` 读不到 `~mods` 里的新资源，要用软引用加 `LoadAsset_Blocking`。
+- 从 Blender 导出时单位要对：小动物模型第一次只有 0.4 厘米高，导入时放大了 100 倍。
+- 动作资源一放就崩：改用 Lua 每帧转骨头（`BuddyAnimMode = "bones"`），不要设成 `anim`。
+- 材质：用“替身母材质”，以游戏女匪身体材质为父建 `MI_<名字>`。贴图参数写到材质图层 0，底色用虚拟贴图，贴图不要关 mip。调色用 `Albedo_Controls=0.7,1.1,1.5,0`。
+- 打包脚本 `.ps1` 要存成带 BOM 的 UTF-8，路径用正斜杠，5.7.4 用老的 FBX 导入器；改了材质槽要真正存盘。
+- 姿势不对（比如一直拎着裙子），用 `rig_buddy.py` 的 `--turn` 和 `--unlift` 改定型姿势。

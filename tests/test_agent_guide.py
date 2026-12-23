@@ -27,7 +27,7 @@ def test_skill_stubs_match():
 
 
 def test_links_and_params_exist():
-    docs = [ROOT / "AGENTS.md", ROOT / "README.md", *ROOT.glob("docs/*.md"), *ROOT.glob("skills/*/SKILL.md")]
+    docs = [ROOT / "AGENTS.md", ROOT / "README.md", ROOT / "CONTRIBUTING.md", *ROOT.glob("docs/*.md"), *ROOT.glob("skills/*/SKILL.md")]
     params = re.search(r"param\((.*?)\)\n\$Error", read("tools/install/install.ps1").replace("\r\n", "\n"), re.S)[1]
     steps = re.search(r"ValidateSet\((.*?)\)", params)[1]
     main = read("companion/spiritpal/__main__.py")
@@ -43,6 +43,53 @@ def test_links_and_params_exist():
                 assert f'"{opt}"' in main, f"{d.name}：没有参数 {opt}"
     for p in ("Yes", "Step", "Model", "UE4SSZip", "GameDir", "Force", "CheckOnly"):
         assert f"${p}" in params
+
+
+def slug(title):
+    """GitHub 给标题生成的锚点。"""
+    return re.sub(r"[^\w\- ]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", title).strip().lower()).replace(" ", "-")
+
+
+def test_anchors_exist():
+    heads = lambda f: {slug(h) for h in re.findall(r"^#+ (.+)$", re.sub(r"```.*?```", "", f.read_text(encoding="utf-8"), flags=re.S), re.M)}  # noqa: E731
+    for d in [ROOT / "AGENTS.md", ROOT / "README.md", ROOT / "CONTRIBUTING.md", *ROOT.glob("docs/*.md"), *ROOT.glob("skills/*/SKILL.md")]:
+        for path, anchor in re.findall(r"\]\(([^)#\s]*)#([^)\s]+)\)", d.read_text(encoding="utf-8")):
+            if not path.startswith("http"):
+                f = d.parent / unquote(path) if path else d
+                assert unquote(anchor) in heads(f), f"{d.name}：{path}#{anchor} 没有这个标题"
+
+
+def test_log_phrases_exist():
+    """排错里让人去日志里找的话，程序真的会这么写。"""
+    doc = read("docs/排错.md")
+    src = "".join(p.read_text(encoding="utf-8") for p in [*(ROOT / "companion/spiritpal").glob("*.py"),
+                                                          *(ROOT / "game-mod/ue4ss/Mods/SpiritPal/Scripts").glob("*.lua")])
+    for s in ("已加载", "精灵已生成", "准备就绪", "已连上游戏", "你：", "【", "藏起来：", "诊断 刷新方式", "every-frame", "没找到游戏 mod 通信目录",
+              "写不了游戏文件夹", "连不上本地大模型服务", "Ollama 里没有模型", "大模型没响应", "余额不足", "API Key 不对", "大模型没换成，先用原来的",
+              "没听清", "麦克风打不开", "加载 Kokoro 语音模型"):
+        assert s in doc, f"排错里没有：{s}"
+        assert s in src, f"程序里没有这句：{s}"
+    boot = read("companion/start.bat")
+    assert "还没安装依赖" in doc and "还没安装依赖" in boot
+
+
+def test_settings_keys_exist():
+    """配置说明里写的设置项真的存在。"""
+    import tomllib
+
+    doc = read("docs/配置说明.md")
+    cfg = tomllib.loads(read("companion/config.toml"))
+    keys = set(re.findall(r"`\[(\w+)\] (\w+)", doc)) - {("avatar", "file")}
+    assert len(keys) >= 9, keys
+    for sec, key in keys:
+        assert key in cfg.get(sec, {}), f"config.toml 里没有 [{sec}] {key}"
+    lua = read("game-mod/ue4ss/Mods/SpiritPal/Scripts/livecfg.lua")
+    table = doc.split("## 游戏里的样子")[1]
+    for row in re.findall(r"^\| (`.*?) \|", table, re.M):
+        for k in re.findall(r"`(\w+)`", row):
+            assert re.search(rf"\b{k}\b", lua), f"settings.txt 不认 {k}"
+    for name in re.findall(r"`(\w+)` (?:奥瑞莉|奶蛙|猫主子)", doc):
+        assert (ROOT / "companion/personas" / name).is_dir(), name
 
 
 def test_powershell_case_insensitive_names():

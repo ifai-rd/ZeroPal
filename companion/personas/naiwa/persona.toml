@@ -1,5 +1,5 @@
 # 角色：奶蛙（一只会飞的小怪物蛙，陪旅行者出去冒险）
-# 用法：config.toml 的 [persona] name 改成 "naiwa"，或者在设置页“角色”里选它。
+# 用法：设置页“角色”里选“奶蛙”，或者在 config.local.toml 的 [persona] 里写 name = "naiwa"。
 # 形象用精细模型 Yolumo（没装模型包时用简单形象）；声音引擎选 GPT-SoVITS 时用老柯，选别的引擎时用下面 [voice] 里写的。
 
 name = "奶蛙"

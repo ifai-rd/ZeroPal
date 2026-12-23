@@ -105,7 +105,7 @@ function Find-Game {
     return $null
 }
 
-# ------------------------------------------------------------------ 按显卡挑大模型（和 skills/zeropal-setup/SKILL.md 第 1 节的表一致）
+# ------------------------------------------------------------------ 按显卡挑大模型（和 docs/配置说明.md「挑大模型」的表一致）
 # 返回 @{ mode = "local"/"nogpu"; model = "..."; why = "..." }
 function Get-Recommendation($vramMb, $isNvidia, $ramGb, $threads) {
     if ($isNvidia -and $vramMb -ge 15000) { return @{ mode = "local"; model = "qwen3.5:9b"; why = "显存 16GB 级别，和游戏一起跑也够，用效果最好的 9b" } }

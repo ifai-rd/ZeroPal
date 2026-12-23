@@ -2741,7 +2741,7 @@ class SettingsWindow(QWidget):
             ("版本", f"ZeroPal v{app_version()}"),
             ("角色文件夹", str(PERSONA_DIR)),
             ("程序设置", str(APP_DIR / "config.local.toml")),
-            ("游戏实时设置", str(rd / "settings.txt") if rd else "没找到游戏目录（在 config.toml 填 game_dir）"),
+            ("游戏实时设置", str(rd / "settings.txt") if rd else "没找到游戏目录（在 config.local.toml 的 [game] 里填 game_dir）"),
         ]
         for k, v in lines:
             l = QLabel(f"<span style='color:{MUTED}'>{k}</span><br><span style='color:{BONE}; font-family:Consolas'>{v}</span>")
@@ -2993,7 +2993,7 @@ class SettingsWindow(QWidget):
             if not self.restart_needed:
                 self._set_status(f"已同步到游戏 · {time.strftime('%H:%M:%S')}")
         else:
-            self._set_status("没找到游戏目录，游戏内设置没法同步（在 config.toml 填 game_dir）", warn=True)
+            self._set_status("没找到游戏目录，游戏内设置没法同步（在 config.local.toml 的 [game] 里填 game_dir）", warn=True)
 
     # ---------------------------------------------------------- 保存 / 恢复
     def _save(self):

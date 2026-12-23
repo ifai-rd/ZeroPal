@@ -174,7 +174,7 @@ if ($eng -eq "gptsovits") {
 
 Write-Host "`n== 建议的大模型 =="
 $vr = $Info["vram_total_mb"]
-$rec = if ($null -eq $vr) { "qwen3.5:2b（没有 N 卡，用 CPU 跑）" } elseif ($vr -ge 15000) { "qwen3.5:9b" } elseif ($vr -ge 7500) { "qwen3.5:4b" } else { "qwen3.5:2b" }
+$rec = if ($null -eq $vr) { "qwen3.5:2b（没有 N 卡，用 CPU 跑会慢；想聊得顺就用远程 AI，见 docs\配置说明.md）" } elseif ($vr -ge 15000) { "qwen3.5:9b" } elseif ($vr -ge 7500) { "qwen3.5:4b" } else { "qwen3.5:2b" }
 Say "推荐" $rec
 
 Write-Host "`n== 下一步 =="

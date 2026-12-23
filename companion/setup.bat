@@ -31,7 +31,7 @@ echo [ZeroPal] 正在装依赖。最后一步 Installing 约 5 分钟没有新�
 pip install -r requirements.txt
 if errorlevel 1 (
   echo.
-  echo 有依赖装失败了。可以先把 config.toml 里 [tts] engine 改成 "sapi"，用 Windows 自带语音。
+  echo 有依赖装失败了。再双击一次 setup.bat 会接着装；还不行看 docs\排错.md 的“下载失败”。
   if not defined SPIRITPAL_NO_PAUSE pause
   exit /b 1
 )
