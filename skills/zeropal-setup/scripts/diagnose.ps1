@@ -196,7 +196,7 @@ if ($fix.model) { $Next.Add("$Installer -Step model") | Out-Null }
 if ($fix.companion) { $Next.Add("$Installer -Step companion") | Out-Null }
 if ($fix.voice) { $Next.Add("$Installer -Step voice") | Out-Null }
 if (-not $Next.Count) {
-    if (-not $comp -and -not $locked) { $Next.Add("都装好了。启动陪伴程序：Start-Process companion\start.bat") | Out-Null }
+    if (-not $comp -and -not $locked) { $Next.Add("都装好了，但陪伴程序没开（已确认）。她不说话、听不到你就是因为这个，不用再查别的。启动它：Start-Process companion\start.bat，或请玩家双击它") | Out-Null }
     if (-not $Info["mod_live"]) { $Next.Add("请玩家启动游戏并读档（显示模式选「无边框窗口」），再运行一次这个诊断") | Out-Null }
     if (($comp -or $locked) -and $Info["mod_live"]) { $Next.Add("都在运行。请玩家按住 `` 键（Esc 下面）说一句话试试；还有问题就按现象查 docs\排错.md") | Out-Null }
 }
