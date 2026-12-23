@@ -2,6 +2,8 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 echo ==== 零伴 ZeroPal 陪伴程序：安装依赖 ====
+rem An AI agent sandbox may leave this folder marked low-integrity; pip then hangs. Raise it first, like start.bat does.
+for %%i in ("%~dp0..") do icacls "%%~fi" /setintegritylevel "(OI)(CI)M" >nul 2>nul
 where py >nul 2>nul
 if errorlevel 1 (
   echo 没找到 Python 3.12。

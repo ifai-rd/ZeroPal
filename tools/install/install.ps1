@@ -358,13 +358,13 @@ if ($Step -eq "model") {   # 大模型下到 Ollama 的文件夹，不一定和�
 }
 $freeGb = [math]::Round($drive.Free / 1GB, 1)
 # 只做一步就只看那一步要多少；已经装过（有 .venv）的只提醒，不拦
-$needGb = @{ all = 12; mod = 1; model = $(if ($Model -eq "none") { 0 } elseif (Get-Command ollama -ErrorAction SilentlyContinue) { 5 } else { 10 }); companion = 4; voice = 3 }[$Step]
-if ($freeGb -ge $needGb) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 {2}GB）" -f $drive.Name, $freeGb, $(if ($Step -eq "all") { 10 } else { $needGb })) }
+$needGb = @{ all = $(if ($drive.Name -eq "C") { 15 } else { 5 }); mod = 1; model = $(if ($Model -eq "none") { 0 } elseif (Get-Command ollama -ErrorAction SilentlyContinue) { 5 } else { 10 }); companion = 4; voice = 3 }[$Step]
+if ($freeGb -ge $needGb) { Ok "硬盘" ("{0}: 盘还剩 {1} GB（要用约 {2}GB）" -f $drive.Name, $freeGb, $needGb) }
 elseif ($Step -ne "model" -and $freeGb -ge 1 -and (Test-Path (Join-Path $Companion ".venv\Scripts\python.exe"))) { Warn "硬盘" ("{0}: 盘只剩 {1} GB：已经装过，更新够用；要下新的大模型就先腾点地方" -f $drive.Name, $freeGb) }
 elseif ($Step -ne "all") { Bad "硬盘" ("{0}: 盘只剩 {1} GB，这一步要留约 {2}GB" -f $drive.Name, $freeGb, $needGb) }
-else { Bad "硬盘" ("{0}: 盘只剩 {1} GB，要用约 10GB（大模型约 3～6GB、语音模型约 1.5GB、Python 依赖约 2GB）" -f $drive.Name, $freeGb) }
+else { Bad "硬盘" ("{0}: 盘只剩 {1} GB，要留约 {2}GB（各样多大见 docs\安装说明.md）" -f $drive.Name, $freeGb, $needGb) }
 $sysFree = [math]::Round((Get-PSDrive C -ErrorAction SilentlyContinue).Free / 1GB, 1)
-if ($drive.Name -ne "C" -and $sysFree -lt 8) { Warn "C 盘" "只剩 $sysFree GB：大模型和语音模型默认下载到 C 盘的用户文件夹" }
+if ($drive.Name -ne "C" -and $sysFree -lt 8) { Warn "C 盘" "只剩 $sysFree GB：不够装本地大模型（Ollama 和模型默认都放 C 盘）。腾出地方，或者用远程 AI、省显卡模式，见 docs\排错.md 的「C 盘不够」" }
 
 $mics = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.PNPClass -eq "AudioEndpoint" -and $_.Name -match "麦克风|Microphone|Mic" -and $_.Status -eq "OK" })
 if ($mics.Count) { Ok "麦克风" ($mics[0].Name) } else { Warn "麦克风" "没找到。没有麦克风也能玩，只是不能和她说话（她照样会吐槽）" }
